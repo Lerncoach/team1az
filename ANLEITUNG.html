@@ -1,0 +1,186 @@
+<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Team 1 AZ – Anleitung</title>
+<style>body{font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#111;background:#f3f3f1;margin:0}
+main{max-width:820px;margin:0 auto;padding:32px 20px 64px;background:#fff;min-height:100vh}
+header{background:#111;color:#fff;border-bottom:4px solid #f2c200;padding:18px 20px;font-weight:800;font-size:20px}
+h1{font-size:32px;line-height:1.1}h2{margin-top:40px;padding-top:12px;border-top:3px solid #f2c200}h3{margin-top:28px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{border:1px solid #ddd;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f3f3f1}
+code{background:#f3f3f1;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}pre{background:#111;color:#f2f2f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:10px 16px;border-left:4px solid #d42a1f;background:#fbf3f2}li{margin:4px 0}
+@media print{header{background:none;color:#111}main{padding:0}body{background:#fff}}</style></head>
+<body><header>Team 1 AZ</header><main><h1>Team 1 AZ online stellen – Schritt für Schritt</h1>
+<p>Zeitbedarf: etwa 30 Minuten. Du brauchst keine Programmierkenntnisse.</p>
+<p>Team 1 AZ besteht aus zwei Teilen:</p>
+<table>
+<thead>
+<tr>
+<th>Teil</th>
+<th>Wozu</th>
+<th>Kosten</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>GitHub Pages</strong></td>
+<td>Die Webseite mit deiner Adresse, z. B. <code>https://deinname.github.io/zopamp</code></td>
+<td>gratis</td>
+</tr>
+<tr>
+<td><strong>Supabase</strong></td>
+<td>Logins und gespeicherter Fortschritt</td>
+<td>gratis (Free Plan)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Ausprobieren ohne Einrichtung:</strong> Öffne <code>index.html</code> im Browser. Solange in <code>config.js</code> nichts eingetragen ist, läuft Team 1 AZ im <strong>Demo-Modus</strong> (Daten nur im eigenen Browser).
+Demo-Logins: Schüler <code>az-7a-ble</code> oder <code>cz-7a-aha</code> / <code>12345</code> · Lehrperson <code>lehrer</code> (AZ) oder <code>lehrer-cz</code> (CZ) / <code>lehrer123</code></p>
+</blockquote>
+<hr />
+<h2>Teil A – Datenbank (Supabase)</h2>
+<h3>Schritt 1: Projekt erstellen</h3>
+<ol>
+<li>Auf <strong>supabase.com</strong> ein Konto eröffnen (z. B. mit deinem GitHub-Konto).</li>
+<li><strong>New project</strong> → Name <code>zopamp</code>, ein sicheres Datenbank-Passwort wählen (gut aufbewahren).</li>
+<li><strong>Region:</strong> eine Region in Europa wählen (z. B. <em>Central EU (Frankfurt)</em> oder, falls angeboten, <em>Zurich</em>).</li>
+<li>Warten, bis das Projekt bereit ist (1–2 Minuten).</li>
+</ol>
+<h3>Schritt 2: Login-Einstellungen</h3>
+<ol>
+<li>Links <strong>Authentication</strong> → <strong>Sign In / Providers</strong> → <strong>Email</strong>.</li>
+<li><strong>Confirm email</strong> ausschalten → speichern.
+   (Schüler haben keine echten E-Mail-Adressen, deshalb darf keine Bestätigung verlangt werden.)</li>
+<li><strong>Allow new users to sign up</strong> muss eingeschaltet bleiben (damit du Konten erstellen kannst).</li>
+<li>Links <strong>Authentication</strong> → <strong>Rate Limits</strong>: «Sign-ups and sign-ins» auf z. B. <strong>150</strong> pro 5 Minuten erhöhen.
+   Wichtig: Alle Kinder im Schulhaus surfen über dieselbe Internetadresse. Mit dem Standardwert könnten sich sonst nicht alle gleichzeitig anmelden.</li>
+</ol>
+<h3>Schritt 3: Tabellen anlegen</h3>
+<ol>
+<li>Links <strong>SQL Editor</strong> → <strong>New query</strong>.</li>
+<li>Den ganzen Inhalt der Datei <code>supabase/1-einrichtung.sql</code> hineinkopieren → <strong>Run</strong>.</li>
+<li>Es sollte «Success. No rows returned» erscheinen.</li>
+</ol>
+<h3>Schritt 4: Dein Lehrer-Konto</h3>
+<ol>
+<li>Links <strong>Authentication</strong> → <strong>Users</strong> → <strong>Add user</strong> → <strong>Create new user</strong>.</li>
+<li>Deine E-Mail-Adresse und ein Passwort eingeben, <strong>Auto Confirm User</strong> anhaken → erstellen.</li>
+<li>Im <strong>SQL Editor</strong> eine neue Abfrage öffnen, den Inhalt von <code>supabase/2-lehrperson-freischalten.sql</code> einfügen, die E-Mail-Adressen <strong>beim richtigen Team</strong> eintragen (oben Team 1 AZ, unten Team 2 CZ) → <strong>Run</strong>.
+   Unten muss eine Zeile mit <code>teacher</code> erscheinen.</li>
+</ol>
+<blockquote><p><strong>Weitere Lehrpersonen und zwei Teams:</strong> Für jede Lehrperson ebenfalls einen Benutzer mit ihrer E-Mail-Adresse erstellen (Auto Confirm User) und ihre Adresse in <code>2-lehrperson-freischalten.sql</code> beim richtigen Team eintragen. Jede Lehrperson sieht nur die Klassen, Ergebnisse, Aufträge, Reflexionen und eigenen Aufgaben <strong>ihres</strong> Teams. Die Benutzernamen der Kinder beginnen mit dem Team: <code>az-</code> bzw. <code>cz-</code> (z. B. <code>az-7a-ble</code>, <code>cz-7a-aha</code>), weil es 7a und 7b in beiden Teams gibt. Beim Anlegen ergänzt die Plattform das automatisch. <code>EMAIL_BASIS</code> in <code>config.js</code> bleibt deine Adresse.</p></blockquote>
+<p><strong>Update (Rückmeldungen und Aufträge):</strong> Hast du die Datenbank schon <em>vor</em> diesem Update eingerichtet, führe einmal zusätzlich <code>supabase/3-update-rueckmeldungen-auftraege.sql</code> im SQL Editor aus. Bei einer neuen Einrichtung ist das bereits in <code>1-einrichtung.sql</code> enthalten.</p>
+<p><strong>Update (Korrigieren, Reflexion, Inhalte ein-/ausblenden, Aufträge an einzelne Kinder, Abmelden und Black Out):</strong> Hast du die Datenbank schon <em>vor</em> diesem Update eingerichtet, führe einmal zusätzlich <code>supabase/4-update-training-reflexion.sql</code> im SQL Editor aus (falls noch nicht geschehen, vorher auch Skript 3). Bei einer neuen Einrichtung ist alles bereits in <code>1-einrichtung.sql</code> enthalten.</p>
+<h3>Schritt 5: Schlüssel in <code>config.js</code> eintragen</h3>
+<ol>
+<li>Im Supabase-Projekt oben auf <strong>Connect</strong> klicken (oder <strong>Project Settings</strong> → <strong>Data API</strong> und <strong>API Keys</strong>).</li>
+<li>Kopieren:</li>
+<li><strong>Project URL</strong> (sieht aus wie <code>https://abcd1234.supabase.co</code>)</li>
+<li><strong>Publishable key</strong> (in älteren Projekten: <em>anon public key</em>)</li>
+<li>Die Datei <code>config.js</code> mit einem Texteditor öffnen und eintragen:</li>
+</ol>
+<pre><code class="language-js">window.ZOPAMP_CONFIG = {
+  SUPABASE_URL: &quot;https://abcd1234.supabase.co&quot;,
+  SUPABASE_KEY: &quot;sb_publishable_...&quot;,
+  EMAIL_BASIS: &quot;deine.adresse@gmail.com&quot;
+};
+</code></pre>
+<p><code>EMAIL_BASIS</code> ist deine eigene E-Mail-Adresse. Aus dem Schüler <code>az-7a-ble</code> wird intern <code>deine.adresse+az-7a-ble@gmail.com</code>. Es werden <strong>keine</strong> E-Mails verschickt. Diese Einstellung später nicht mehr ändern, sonst passen die bestehenden Logins nicht mehr.</p>
+<blockquote>
+<p>Der Publishable key darf öffentlich auf GitHub stehen. Die Daten sind durch die Sicherheitsregeln aus Schritt 3 geschützt: Jedes Kind sieht nur seine eigenen Ergebnisse, nur du siehst alle. <strong>Niemals</strong> den <em>secret key</em> bzw. <em>service_role key</em> in <code>config.js</code> eintragen.</p>
+</blockquote>
+<blockquote><p><strong>Update (Editor für eigene Aufgaben):</strong> Hast du die Datenbank schon <em>vor</em> diesem Update eingerichtet, führe einmal zusätzlich <code>supabase/5-update-editor.sql</code> im SQL Editor aus. Bei einer neuen Einrichtung ist das bereits in <code>1-einrichtung.sql</code> enthalten.</p></blockquote>
+<blockquote><p><strong>Update (Reflexion mit Vorsatz für nächste Woche):</strong> Hast du die Datenbank schon <em>vor</em> diesem Update eingerichtet, führe einmal zusätzlich <code>supabase/6-update-reflexion-ziele.sql</code> im SQL Editor aus. Bei einer neuen Einrichtung ist das bereits in <code>1-einrichtung.sql</code> enthalten.</p></blockquote>
+<blockquote><p><strong>Update (Zwei Teams AZ und CZ):</strong> Hast du die Datenbank schon <em>vor</em> diesem Update eingerichtet, führe einmal zusätzlich <code>supabase/7-update-teams.sql</code> aus, und zwar <strong>als letztes</strong> Update-Skript. Bestehende Konten gehören danach zu Team AZ. Bei einer neuen Einrichtung ist das bereits in <code>1-einrichtung.sql</code> enthalten.</p></blockquote>
+<hr />
+<h2>Teil B – Webseite (GitHub Pages)</h2>
+<h3>Schritt 6: Repository erstellen</h3>
+<ol>
+<li>Auf <strong>github.com</strong> ein Konto eröffnen. Der Benutzername wird Teil der Adresse.</li>
+<li>Oben rechts <strong>+</strong> → <strong>New repository</strong> → Name <code>zopamp</code> → <strong>Public</strong> → <strong>Create repository</strong>.</li>
+</ol>
+<h3>Schritt 7: Dateien hochladen</h3>
+<ol>
+<li>Im neuen Repository auf <strong>uploading an existing file</strong> klicken.</li>
+<li>Den <strong>Inhalt</strong> des entpackten Ordners <code>zopamp</code> hineinziehen: alle Dateien (<code>index.html</code>, <code>app.js</code>, <code>aufgaben.js</code>, <code>museum.js</code>, <code>editor.js</code>, <code>titel.js</code>, <code>styles.css</code>, <code>config.js</code>, <code>inhalte.js</code>, <code>ANLEITUNG.md</code>, <code>ANLEITUNG.html</code>) und die Ordner <code>inhalte</code> und <code>supabase</code>.
+   Wichtig: <code>index.html</code> muss direkt im Repository liegen, nicht in einem Unterordner.</li>
+<li>Unten <strong>Commit changes</strong> klicken.</li>
+</ol>
+<h3>Schritt 8: Webseite einschalten</h3>
+<ol>
+<li>Im Repository <strong>Settings</strong> → <strong>Pages</strong>.</li>
+<li><strong>Source:</strong> <em>Deploy from a branch</em> → Branch <strong>main</strong>, Ordner <strong>/ (root)</strong> → <strong>Save</strong>.</li>
+<li>Nach 1–2 Minuten erscheint oben die Adresse, z. B. <code>https://deinname.github.io/zopamp</code>.</li>
+</ol>
+<hr />
+<h2>Teil C – Loslegen</h2>
+<ol>
+<li>Die Adresse öffnen und dich mit <strong>deiner E-Mail-Adresse</strong> und deinem Passwort anmelden.</li>
+<li><strong>Schüler verwalten</strong> → <strong>Klassenliste einfügen</strong>. Öffne die Zugangsdaten-Datei deines Teams (<code>Team1-AZ-Zugangsdaten.html</code> bzw. <code>Team2-CZ-Zugangsdaten.html</code>), klicke bei Klasse 7a auf <strong>Liste kopieren</strong>, füge die Liste ein und klicke <strong>Konten aus Liste erstellen</strong>. Danach dasselbe für 7b.</li>
+<li>Die Zugangskarten aus dieser Datei ausdrucken und verteilen. Die Datei enthält alle Passwörter: <strong>nicht auf GitHub hochladen</strong>.</li>
+<li>Die Kinder melden sich mit Benutzername (z. B. <code>az-7a-ble</code> oder <code>cz-7a-aha</code>, Gross- oder Kleinschreibung egal) und ihrem Passwort an (2 Buchstaben + 4 Ziffern, z. B. kb4827; Gross- und Kleinschreibung egal).</li>
+</ol>
+<blockquote><p>Supabase verlangt Passwörter mit mindestens 6 Zeichen. Die Schülerpasswörter (2 Buchstaben + 4 Ziffern) erfüllen das. Ältere, kürzere Passwörter ergänzt die Plattform intern automatisch. Konten darum immer über Team 1 AZ anlegen, nicht direkt in Supabase.</p></blockquote>
+<p>Unter <strong>Übersicht</strong> siehst du pro Kind und Fach, wie viele Aufgaben gelöst wurden, die durchschnittliche Punktzahl und die letzte Aktivität. Mit einem Klick auf eine Zeile erscheinen alle Einzelergebnisse. Mit <strong>Als CSV herunterladen</strong> kannst du die Daten in Excel öffnen.</p>
+<hr />
+<h2>Änderungen später</h2>
+<ul>
+<li><strong>Dateien ändern:</strong> Im Repository auf die Datei klicken → Stift-Symbol → ändern → <strong>Commit changes</strong>. Die Webseite ist nach 1–2 Minuten aktualisiert.</li>
+<li><strong>Neue Inhalte</strong> werden in <code>inhalte.js</code> eingetragen.</li>
+<li><strong>Neues Schuljahr:</strong> Alte Konten unter «Schüler verwalten» löschen oder eine neue Klasse anlegen.</li>
+<li><strong>Eigene Aufgaben</strong> erstellst du direkt auf der Plattform im Reiter <strong>Editor</strong> (oben rechts). Eine neue Aufgabe ist zuerst ein Entwurf und nur für dich sichtbar. Erst mit <strong>Freigeben</strong> sehen sie die Schülerinnen und Schüler. Bestehende Aufgaben kannst du als Vorlage nehmen: Aufgabe unter «Inhalte» öffnen → <strong>In den Editor kopieren</strong>.</li>
+</ul>
+<h2>Aufgaben mit YouTube-Videos</h2>
+<p>Die Hörverständnisse liegen im Ordner <code>inhalte</code> (z. B. <code>deutsch-hoeren-1.js</code> für Niveau 1). Eine Aufgabe mit Video sieht so aus – statt <code>text</code> steht <code>youtube</code>:</p>
+<pre><code class="language-js">H({
+  id: 'de-hoeren-1-video-sport-1', thema: 'Sport', titel: 'Titel des Videos', art: 'Video',
+  youtube: { id: 'dQw4w9WgXcQ', start: 0, ende: 300 },
+  quelle: 'Kanalname auf YouTube',
+  fragen: [ ... ]
+});
+</code></pre>
+<ul>
+<li>Die <code>id</code> des Videos ist der Teil nach <code>watch?v=</code> in der YouTube-Adresse.</li>
+<li><code>start</code> und <code>ende</code> (in Sekunden) sind freiwillig, damit nur ein Ausschnitt läuft.</li>
+<li>Am einfachsten: Schick Claude den Link und das Transkript (YouTube → «…mehr» → «Transkript anzeigen»). Claude schreibt die Fragen und die fertige Aufgabe.</li>
+</ul>
+<p><strong>Vorlesefunktion:</strong> Die Hörtexte liest der Browser vor. Am besten klingt es in Chrome, Edge oder Safari. Fehlt auf einem Gerät eine deutsche Stimme, zeigt Team 1 AZ einen Hinweis.</p>
+<h2>Datenschutz</h2>
+<ul>
+<li>Verwende <strong>Kürzel</strong> als Benutzernamen und lass den Anzeigenamen leer oder trage nur Vornamen ein. Die Zuordnung Kürzel ↔ Kind behältst du für dich.</li>
+<li>Kläre mit der Schulleitung bzw. der ICT-Verantwortlichen ab, ob eine externe Plattform eingesetzt werden darf.</li>
+<li>Im Supabase Free Plan wird ein Projekt nach rund einer Woche ohne Nutzung pausiert. Du kannst es im Dashboard mit einem Klick wieder starten. Die Daten bleiben erhalten.</li>
+</ul>
+<h2>Probleme?</h2>
+<table>
+<thead>
+<tr>
+<th>Meldung</th>
+<th>Lösung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>«Konto erstellt, aber noch nicht aktiv»</td>
+<td>Schritt 2: «Confirm email» ausschalten.</td>
+</tr>
+<tr>
+<td>«Zu viele Anmeldeversuche» / «Zu viele neue Konten»</td>
+<td>Schritt 2, Punkt 4: Rate Limit erhöhen oder kurz warten.</td>
+</tr>
+<tr>
+<td>«Das Profil konnte nicht geladen werden»</td>
+<td>Schritt 3 nochmals ausführen.</td>
+</tr>
+<tr>
+<td>Lehrer-Login zeigt den Schülerbereich</td>
+<td>Schritt 4, Punkt 3 nochmals ausführen (richtige E-Mail eintragen).</td>
+</tr>
+<tr>
+<td>«Email address … is invalid» beim Erstellen</td>
+<td>In <code>config.js</code> bei <code>EMAIL_BASIS</code> eine echte Adresse eintragen (z. B. Gmail).</td>
+</tr>
+<tr>
+<td>Seite bleibt weiss</td>
+<td><code>config.js</code> prüfen: Anführungszeichen und Kommas wie im Beispiel?</td>
+</tr>
+</tbody>
+</table></main></body></html>
