@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg width="343.79mm" height="200.21mm" version="1.1" viewBox="0 0 34379 20021" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" font-family="Liberation Sans" font-size="200">
+  <defs>
+    <path id="sq1" fill="#729fcf" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq2" fill="#cfe7f5" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq3" fill="#e6e6ff" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq4" fill="#9f6" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq5" fill="#ff9" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq6" fill="#ffd5d5" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq7" fill="#fff" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="ul1" stroke="#000" stroke-dasharray="106" stroke-width="52.9" d="m330 655h750"/>
+    <path id="ul1a" stroke="#000" stroke-dasharray="106,86" stroke-width="52.9" d="m470 655h500"/>
+    <path id="ul2" stroke="#999" stroke-dasharray="106" stroke-width="52.9" d="m330 655h750"/>
+    <path id="ul3" stroke="#f00" stroke-dasharray="106" stroke-width="52.9" d="m330 655h750"/>
+    <marker id="a" overflow="visible" orient="auto">
+      <path transform="scale(.8) rotate(180) translate(12.5)" d="m0 0 5-5-17.5 5 17.5 5-5-5z" fill-rule="evenodd" stroke="#000" stroke-width="1pt"/>
+    </marker>
+    <style type="text/css">
+<![CDATA[
+    .txt1 {font-weight:700}
+    .txt2 {text-anchor:end}
+    .txt3 {font-size:600px;font-weight:700;text-anchor:middle}
+    .txt4 {text-anchor:middle}
+   ]]>
+    </style>
+  </defs>
+  <path d="m0 0h34379v20021H0z" fill="#fff"/>
+  
+  <g transform="translate(2841 1498)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(32180 1498)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(2841 3328)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(4471 3328)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(24030 3328)">
+    <use xlink:href="#sq4"/></g>
+  <g transform="translate(25660 3328)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(27290 3328)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(28920 3328)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(30550 3328)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(32180 3328)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(2841 5158)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(4471 5158)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(24030 5158)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(25660 5158)">
+    <use xlink:href="#sq4"/></g>
+  <g transform="translate(27290 5158)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(28920 5158)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(30550 5158)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(32180 5158)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(2841 6988)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(4471 6988)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(6101 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(9361 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(10991 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(12621 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(14251 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(15881 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(17511 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(19141 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(20771 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(22401 6988)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(24030 6988)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(25660 6988)">
+    <use xlink:href="#sq4"/></g>
+  <g transform="translate(27290 6988)">
+    <use xlink:href="#sq4"/></g>
+  <g transform="translate(28920 6988)">
+    <use xlink:href="#sq4"/></g>
+  <g transform="translate(30550 6988)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(32180 6988)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(2841 8818)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(4471 8818)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(6101 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(9361 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(10991 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(12621 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(14251 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(15881 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(17511 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(19141 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(20771 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(22401 8818)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(24030 8818)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(25660 8818)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(27290 8818)">
+    <use xlink:href="#sq4"/></g>
+  <g transform="translate(28920 8818)">
+    <use xlink:href="#sq4"/></g>
+  <g transform="translate(30550 8818)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(32180 8818)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(2841 10648)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(4471 10648)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(6101 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(9361 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(10991 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(12621 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(14251 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(15881 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(17511 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(19141 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(20771 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(22401 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(24030 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(25660 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(27290 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(28920 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(30550 15938)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(9361 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(10991 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(12621 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(14251 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(15881 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(17511 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(19141 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(20771 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(22401 10648)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(24030 10648)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(25660 10648)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(27290 10648)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(28920 10648)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(30550 10648)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(32180 10648)">
+    <use xlink:href="#sq5"/></g>
+  <g transform="translate(2841 12478)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(4471 12478)">
+    <use xlink:href="#sq1"/></g>
+  <g transform="translate(6101 12478)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(9361 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(10991 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(12621 17767)" id="Uran">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(14251 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(15881 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(17511 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(19141 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(20771 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(22401 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(24030 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(25660 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(27290 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(28920 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(30550 17767)">
+    <use xlink:href="#sq3"/></g>
+  <g transform="translate(9361 12478)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(10991 12478)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(12621 12478)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(14251 12478)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(15881 12478)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(17511 12478)">
+    <use xlink:href="#sq6"/></g>
+  <g transform="translate(19141 12478)">
+    <use xlink:href="#sq6"/></g>
+  <g transform="translate(20771 12478)">
+    <use xlink:href="#sq6"/></g>
+  <g transform="translate(22401 12478)">
+    <use xlink:href="#sq2"/></g>
+  <g transform="translate(24030 12478)">
+    <use xlink:href="#sq7"/></g>
+  <g transform="translate(25660 12478)">
+    <use xlink:href="#sq7"/></g>
+  <g transform="translate(27290 12478)">
+    <use xlink:href="#sq7"/></g>
+  <g transform="translate(28920 12478)">
+    <use xlink:href="#sq7"/></g>
+  <g transform="translate(30550 12478)">
+    <use xlink:href="#sq7"/></g>
+  <g transform="translate(32180 12478)">
+    <use xlink:href="#sq7"/></g>
+  <g font-size="529.2" class="txt4">
+    <text x="8434" y="6340" font-size="423.3">Gruppe</text>
+    <text x="3541" y="851">1</text>
+    <text x="5183" y="2681">2</text>
+    <text x="6807" y="6340">3</text>
+    <text x="10068" y="6340">4</text>
+    <text x="11698" y="6340">5</text>
+    <text x="13324" y="6340">6</text>
+    <text x="14957" y="6340">7</text>
+    <text x="16586" y="6340">8</text>
+    <text x="18218" y="6340">9</text>
+    <text x="19834" y="6340">10</text>
+    <text x="21471" y="6340">11</text>
+    <text x="23103" y="6340">12</text>
+    <text x="24727" y="2681">13</text>
+    <text x="26350" y="2681">14</text>
+    <text x="27989" y="2681">15</text>
+    <text x="29612" y="2681">16</text>
+    <text x="31248" y="2681">17</text>
+    <text x="32874" y="851">18</text>
+  </g>
+  <g class="txt2">
+    <text x="1909" y="2352" font-size="423.3">Periode</text>
+    <text transform="translate(2560 2352)" font-size="564.4">I
+    <tspan x="0" dy="1830">II</tspan>
+    <tspan x="0" dy="1830">III</tspan>
+    <tspan x="0" dy="1830">IV</tspan>
+    <tspan x="0" dy="1830">V</tspan>
+    <tspan x="0" dy="1830">VI</tspan>
+    <tspan x="0" dy="1830">VII</tspan>
+    <tspan x="0" dy="1830" fill="#fff">.</tspan></text>
+  </g>
+  <g font-size="423.3" class="txt2">
+    <text x="7658" y="16748">Lanthanoide</text>
+    <text x="7658" y="18578">Actinoide</text>
+  </g>
+  </svg>

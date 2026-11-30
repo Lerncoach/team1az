@@ -1,0 +1,1213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg width="343.79mm" height="200.21mm" version="1.1" viewBox="0 0 34379 20021" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" font-family="Liberation Sans" font-size="200">
+  <defs>
+    <path id="sq1" fill="#729fcf" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq2" fill="#cfe7f5" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq3" fill="#e6e6ff" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq4" fill="#9f6" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq5" fill="#ff9" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq6" fill="#ffd5d5" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="sq7" fill="#fff" stroke="#000" stroke-width="26.5" d="m-110-256h1630v1830h-1630z"/>
+    <path id="ul1" stroke="#000" stroke-dasharray="106" stroke-width="52.9" d="m330 655h750"/>
+    <path id="ul1a" stroke="#000" stroke-dasharray="106,86" stroke-width="52.9" d="m470 655h500"/>
+    <path id="ul2" stroke="#999" stroke-dasharray="106" stroke-width="52.9" d="m330 655h750"/>
+    <path id="ul3" stroke="#f00" stroke-dasharray="106" stroke-width="52.9" d="m330 655h750"/>
+    <marker id="a" overflow="visible" orient="auto">
+      <path transform="scale(.8) rotate(180) translate(12.5)" d="m0 0 5-5-17.5 5 17.5 5-5-5z" fill-rule="evenodd" stroke="#000" stroke-width="1pt"/>
+    </marker>
+    <style type="text/css">
+<![CDATA[
+    .txt1 {font-weight:700}
+    .txt2 {text-anchor:end}
+    .txt3 {font-size:600px;font-weight:700;text-anchor:middle}
+    .txt4 {text-anchor:middle}
+   ]]>
+    </style>
+  </defs>
+  <path d="m0 0h34379v20021H0z" fill="#fff"/>
+  <g fill="none" stroke="#000" stroke-width="26.5" marker-end="url(#a)" paint-order="markers fill stroke">
+    <path d="m7621 13137h375.59v5290h1254.4"/>
+    <path d="m7621 11307h1079.3v5290h550.71"/>
+  </g>
+  <g transform="translate(2841 1498)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">1</text>
+    <text class="txt2" x="1400" y="0">1,01</text>
+    <text class="txt3" x="704" y="593" fill="#f00">H</text>
+    <text class="txt4" x="704" y="950">Wasserstoff</text>
+    <text x="0" y="1430">2,2</text>
+    <text class="txt2" x="1400" y="1430">0,08</text>
+  </g>
+  <g transform="translate(32180 1498)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">2</text>
+    <text class="txt2" x="1400" y="0">4</text>
+    <text class="txt3" x="704" y="593" fill="#f00">He</text>
+    <text class="txt4" x="704" y="950">Helium</text>
+    <text x="0" y="1430">-0,17</text>
+  </g>
+  <g transform="translate(2841 3328)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">3</text>
+    <text class="txt2" x="1400" y="0">6,94</text>
+    <text class="txt3" x="704" y="593">Li</text>
+    <text class="txt4" x="704" y="950">Lithium</text>
+    <text x="0" y="1430">1</text>
+    <text class="txt2" x="1400" y="1430">0,53</text>
+  </g>
+  <g transform="translate(4471 3328)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">4</text>
+    <text class="txt2" x="1400" y="0">9,01</text>
+    <text class="txt3" x="704" y="593">Be</text>
+    <text class="txt4" x="704" y="950">Beryllium</text>
+    <text x="0" y="1430">1,6</text>
+    <text class="txt2" x="1400" y="1430">1,85</text>
+  </g>
+  <g transform="translate(24030 3328)">
+    <use xlink:href="#sq4"/>
+    <text class="txt1">5</text>
+    <text class="txt2" x="1400" y="0">10,81</text>
+    <text class="txt3" x="704" y="593">B</text>
+    <text class="txt4" x="704" y="950">Bor</text>
+    <text x="0" y="1430">2</text>
+    <text class="txt2" x="1400" y="1430">2,46</text>
+  </g>
+  <g transform="translate(25660 3328)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">6</text>
+    <text class="txt2" x="1400" y="0">12,01</text>
+    <text class="txt3" x="704" y="593">C</text>
+    <text class="txt4" x="704" y="950">Kohlenstoff</text>
+    <text x="0" y="1430">2,6</text>
+    <text class="txt2" x="1400" y="1430">2,26</text>
+  </g>
+  <g transform="translate(27290 3328)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">7</text>
+    <text class="txt2" x="1400" y="0">14,01</text>
+    <text class="txt3" x="704" y="593" fill="#f00">N</text>
+    <text class="txt4" x="704" y="950">Stickstoff</text>
+    <text x="0" y="1430">3</text>
+    <text class="txt2" x="1400" y="1430">1,17</text>
+  </g>
+  <g transform="translate(28920 3328)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">8</text>
+    <text class="txt2" x="1400" y="0">16</text>
+    <text class="txt3" x="704" y="593" fill="#f00">O</text>
+    <text class="txt4" x="704" y="950">Sauerstoff</text>
+    <text x="0" y="1430">3,4</text>
+    <text class="txt2" x="1400" y="1430">1,33</text>
+  </g>
+  <g transform="translate(30550 3328)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">9</text>
+    <text class="txt2" x="1400" y="0">19</text>
+    <text class="txt3" x="704" y="593" fill="#f00">F</text>
+    <text class="txt4" x="704" y="950">Fluor</text>
+    <text x="0" y="1430">4</text>
+    <text class="txt2" x="1400" y="1430">1,58</text>
+  </g>
+  <g transform="translate(32180 3328)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">10</text>
+    <text class="txt2" x="1400" y="0">20,18</text>
+    <text class="txt3" x="704" y="593" fill="#f00">Ne</text>
+    <text class="txt4" x="704" y="950">Neon</text>
+    <text x="0" y="1430">-0,84</text>
+  </g>
+  <g transform="translate(2841 5158)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">11</text>
+    <text class="txt2" x="1400" y="0">22,99</text>
+    <text class="txt3" x="704" y="593">Na</text>
+    <text class="txt4" x="704" y="950">Natrium</text>
+    <text x="0" y="1430">0,9</text>
+    <text class="txt2" x="1400" y="1430">0,97</text>
+  </g>
+  <g transform="translate(4471 5158)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">12</text>
+    <text class="txt2" x="1400" y="0">24,31</text>
+    <text class="txt3" x="704" y="593">Mg</text>
+    <text class="txt4" x="704" y="950">Magnesium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">1,74</text>
+  </g>
+  <g transform="translate(24030 5158)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">13</text>
+    <text class="txt2" x="1400" y="0">26,98</text>
+    <text class="txt3" x="704" y="593">Al</text>
+    <text class="txt4" x="704" y="950">Aluminium</text>
+    <text x="0" y="1430">1,6</text>
+    <text class="txt2" x="1400" y="1430">2,7</text>
+  </g>
+  <g transform="translate(25660 5158)">
+    <use xlink:href="#sq4"/>
+    <text class="txt1">14</text>
+    <text class="txt2" x="1400" y="0">28,09</text>
+    <text class="txt3" x="704" y="593">Si</text>
+    <text class="txt4" x="704" y="950">Silicium</text>
+    <text x="0" y="1430">1,9</text>
+    <text class="txt2" x="1400" y="1430">2,33</text>
+  </g>
+  <g transform="translate(27290 5158)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">15</text>
+    <text class="txt2" x="1400" y="0">30,97</text>
+    <text class="txt3" x="704" y="593">P</text>
+    <text class="txt4" x="704" y="950">Phosphor</text>
+    <text x="0" y="1430">2,2</text>
+    <text class="txt2" x="1400" y="1430">1,82</text>
+  </g>
+  <g transform="translate(28920 5158)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">16</text>
+    <text class="txt2" x="1400" y="0">32,07</text>
+    <text class="txt3" x="704" y="593">S</text>
+    <text class="txt4" x="704" y="950">Schwefel</text>
+    <text x="0" y="1430">2,6</text>
+    <text class="txt2" x="1400" y="1430">2,06</text>
+  </g>
+  <g transform="translate(30550 5158)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">17</text>
+    <text class="txt2" x="1400" y="0">35,45</text>
+    <text class="txt3" x="704" y="593" fill="#f00">Cl</text>
+    <text class="txt4" x="704" y="950">Chlor</text>
+    <text x="0" y="1430">3,2</text>
+    <text class="txt2" x="1400" y="1430">2,95</text>
+  </g>
+  <g transform="translate(32180 5158)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">18</text>
+    <text class="txt2" x="1400" y="0">39,95</text>
+    <text class="txt3" x="704" y="593" fill="#f00">Ar</text>
+    <text class="txt4" x="704" y="950">Argon</text>
+    <text x="0" y="1430">-1,66</text>
+  </g>
+  <g transform="translate(2841 6988)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">19</text>
+    <text class="txt2" x="1400" y="0">39,1</text>
+    <text class="txt3" x="704" y="593">K</text>
+    <text class="txt4" x="704" y="950">Kalium</text>
+    <text x="0" y="1430">0,8</text>
+    <text class="txt2" x="1400" y="1430">0,86</text>
+  </g>
+  <g transform="translate(4471 6988)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">20</text>
+    <text class="txt2" x="1400" y="0">40,08</text>
+    <text class="txt3" x="704" y="593">Ca</text>
+    <text class="txt4" x="704" y="950">Calcium</text>
+    <text x="0" y="1430">1</text>
+    <text class="txt2" x="1400" y="1430">1,54</text>
+  </g>
+  <g transform="translate(6101 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">21</text>
+    <text class="txt2" x="1400" y="0">44,96</text>
+    <text class="txt3" x="704" y="593">Sc</text>
+    <text class="txt4" x="704" y="950">Scandium</text>
+    <text x="0" y="1430">1,4</text>
+    <text class="txt2" x="1400" y="1430">2,99</text>
+  </g>
+  <g transform="translate(9361 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">22</text>
+    <text class="txt2" x="1400" y="0">47,87</text>
+    <text class="txt3" x="704" y="593">Ti</text>
+    <text class="txt4" x="704" y="950">Titan</text>
+    <text x="0" y="1430">1,5</text>
+    <text class="txt2" x="1400" y="1430">4,51</text>
+  </g>
+  <g transform="translate(10991 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">23</text>
+    <text class="txt2" x="1400" y="0">50,94</text>
+    <text class="txt3" x="704" y="593">V</text>
+    <text class="txt4" x="704" y="950">Vanadium</text>
+    <text x="0" y="1430">1,6</text>
+    <text class="txt2" x="1400" y="1430">6,09</text>
+  </g>
+  <g transform="translate(12621 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">24</text>
+    <text class="txt2" x="1400" y="0">52</text>
+    <text class="txt3" x="704" y="593">Cr</text>
+    <text class="txt4" x="704" y="950">Chrom</text>
+    <text x="0" y="1430">1,7</text>
+    <text class="txt2" x="1400" y="1430">7,14</text>
+  </g>
+  <g transform="translate(14251 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">25</text>
+    <text class="txt2" x="1400" y="0">54,94</text>
+    <text class="txt3" x="704" y="593">Mn</text>
+    <text class="txt4" x="704" y="950">Mangan</text>
+    <text x="0" y="1430">1,6</text>
+    <text class="txt2" x="1400" y="1430">7,44</text>
+  </g>
+  <g transform="translate(15881 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">26</text>
+    <text class="txt2" x="1400" y="0">55,85</text>
+    <text class="txt3" x="704" y="593">Fe</text>
+    <text class="txt4" x="704" y="950">Eisen</text>
+    <text x="0" y="1430">1,8</text>
+    <text class="txt2" x="1400" y="1430">7,87</text>
+  </g>
+  <g transform="translate(17511 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">27</text>
+    <text class="txt2" x="1400" y="0">58,93</text>
+    <text class="txt3" x="704" y="593">Co</text>
+    <text class="txt4" x="704" y="950">Cobalt</text>
+    <text x="0" y="1430">1,9</text>
+    <text class="txt2" x="1400" y="1430">8,89</text>
+  </g>
+  <g transform="translate(19141 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">28</text>
+    <text class="txt2" x="1400" y="0">58,69</text>
+    <text class="txt3" x="704" y="593">Ni</text>
+    <text class="txt4" x="704" y="950">Nickel</text>
+    <text x="0" y="1430">1,9</text>
+    <text class="txt2" x="1400" y="1430">8,91</text>
+  </g>
+  <g transform="translate(20771 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">29</text>
+    <text class="txt2" x="1400" y="0">63,55</text>
+    <text class="txt3" x="704" y="593">Cu</text>
+    <text class="txt4" x="704" y="950">Kupfer</text>
+    <text x="0" y="1430">1,9</text>
+    <text class="txt2" x="1400" y="1430">8,92</text>
+  </g>
+  <g transform="translate(22401 6988)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">30</text>
+    <text class="txt2" x="1400" y="0">65,38</text>
+    <text class="txt3" x="704" y="593">Zn</text>
+    <text class="txt4" x="704" y="950">Zink</text>
+    <text x="0" y="1430">1,7</text>
+    <text class="txt2" x="1400" y="1430">7,14</text>
+  </g>
+  <g transform="translate(24030 6988)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">31</text>
+    <text class="txt2" x="1400" y="0">69,72</text>
+    <text class="txt3" x="704" y="593">Ga</text>
+    <text class="txt4" x="704" y="950">Gallium</text>
+    <text x="0" y="1430">1,8</text>
+    <text class="txt2" x="1400" y="1430">5,91</text>
+  </g>
+  <g transform="translate(25660 6988)">
+    <use xlink:href="#sq4"/>
+    <text class="txt1">32</text>
+    <text class="txt2" x="1400" y="0">72,63</text>
+    <text class="txt3" x="704" y="593">Ge</text>
+    <text class="txt4" x="704" y="950">Germanium</text>
+    <text x="0" y="1430">2</text>
+    <text class="txt2" x="1400" y="1430">5,32</text>
+  </g>
+  <g transform="translate(27290 6988)">
+    <use xlink:href="#sq4"/>
+    <text class="txt1">33</text>
+    <text class="txt2" x="1400" y="0">74,92</text>
+    <text class="txt3" x="704" y="593">As</text>
+    <text class="txt4" x="704" y="950">Arsen</text>
+    <text x="0" y="1430">2,2</text>
+    <text class="txt2" x="1400" y="1430">5,72</text>
+  </g>
+  <g transform="translate(28920 6988)">
+    <use xlink:href="#sq4"/>
+    <text class="txt1">34</text>
+    <text class="txt2" x="1400" y="0">78,97</text>
+    <text class="txt3" x="704" y="593">Se</text>
+    <text class="txt4" x="704" y="950">Selen</text>
+    <text x="0" y="1430">2,6</text>
+    <text class="txt2" x="1400" y="1430">4,82</text>
+  </g>
+  <g transform="translate(30550 6988)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">35</text>
+    <text class="txt2" x="1400" y="0">79,9</text>
+    <text class="txt3" x="704" y="593" fill="#3465a4">Br</text>
+    <text class="txt4" x="704" y="950">Brom</text>
+    <text x="0" y="1430">3</text>
+    <text class="txt2" x="1400" y="1430">3,14</text>
+  </g>
+  <g transform="translate(32180 6988)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">36</text>
+    <text class="txt2" x="1400" y="0">83,8</text>
+    <text class="txt3" x="704" y="593" fill="#f00">Kr</text>
+    <text class="txt4" x="704" y="950">Krypton</text>
+    <text x="0" y="1430">-3,48</text>
+  </g>
+  <g transform="translate(2841 8818)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">37</text>
+    <text class="txt2" x="1400" y="0">85,47</text>
+    <text class="txt3" x="704" y="593">Rb</text>
+    <text class="txt4" x="704" y="950">Rubidium</text>
+    <text x="0" y="1430">0,8</text>
+    <text class="txt2" x="1400" y="1430">1,53</text>
+  </g>
+  <g transform="translate(4471 8818)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">38</text>
+    <text class="txt2" x="1400" y="0">87,62</text>
+    <text class="txt3" x="704" y="593">Sr</text>
+    <text class="txt4" x="704" y="950">Strontium</text>
+    <text x="0" y="1430">1</text>
+    <text class="txt2" x="1400" y="1430">2,63</text>
+  </g>
+  <g transform="translate(6101 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">39</text>
+    <text class="txt2" x="1400" y="0">88,91</text>
+    <text class="txt3" x="704" y="593">Y</text>
+    <text class="txt4" x="704" y="950">Yttrium</text>
+    <text x="0" y="1430">1,2</text>
+    <text class="txt2" x="1400" y="1430">4,47</text>
+  </g>
+  <g transform="translate(9361 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">40</text>
+    <text class="txt2" x="1400" y="0">91,22</text>
+    <text class="txt3" x="704" y="593">Zr</text>
+    <text class="txt4" x="704" y="950">Zirconium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">6,51</text>
+  </g>
+  <g transform="translate(10991 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">41</text>
+    <text class="txt2" x="1400" y="0">92,61</text>
+    <text class="txt3" x="704" y="593">Nb</text>
+    <text class="txt4" x="704" y="950">Niob</text>
+    <text x="0" y="1430">1,5</text>
+    <text class="txt2" x="1400" y="1430">8,58</text>
+  </g>
+  <g transform="translate(12621 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">42</text>
+    <text class="txt2" x="1400" y="0">95,95</text>
+    <text class="txt3" x="704" y="593">Mo</text>
+    <text class="txt4" x="704" y="950">Molybdän</text>
+    <text x="0" y="1430">1,6</text>
+    <text class="txt2" x="1400" y="1430">10,28</text>
+  </g>
+  <g transform="translate(14251 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">43</text>
+    <text class="txt2" x="1400" y="0">~98</text>
+    <text class="txt3" x="704" y="593">Tc</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Technetium</text>
+    <text x="0" y="1430">1,9</text>
+    <text class="txt2" x="1400" y="1430">11,49</text>
+  </g>
+  <g transform="translate(15881 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">44</text>
+    <text class="txt2" x="1400" y="0">101,07</text>
+    <text class="txt3" x="704" y="593">Ru</text>
+    <text class="txt4" x="704" y="950">Ruthenium</text>
+    <text x="0" y="1430">2,2</text>
+    <text class="txt2" x="1400" y="1430">12,45</text>
+  </g>
+  <g transform="translate(17511 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">45</text>
+    <text class="txt2" x="1400" y="0">102,91</text>
+    <text class="txt3" x="704" y="593">Rh</text>
+    <text class="txt4" x="704" y="950">Rhodium</text>
+    <text x="0" y="1430">2,3</text>
+    <text class="txt2" x="1400" y="1430">12,41</text>
+  </g>
+  <g transform="translate(19141 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">46</text>
+    <text class="txt2" x="1400" y="0">106,42</text>
+    <text class="txt3" x="704" y="593">Pd</text>
+    <text class="txt4" x="704" y="950">Palladium</text>
+    <text x="0" y="1430">2,2</text>
+    <text class="txt2" x="1400" y="1430">12,02</text>
+  </g>
+  <g transform="translate(20771 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">47</text>
+    <text class="txt2" x="1400" y="0">107,87</text>
+    <text class="txt3" x="704" y="593">Ag</text>
+    <text class="txt4" x="704" y="950">Silber</text>
+    <text x="0" y="1430">1,9</text>
+    <text class="txt2" x="1400" y="1430">10,49</text>
+  </g>
+  <g transform="translate(22401 8818)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">48</text>
+    <text class="txt2" x="1400" y="0">112,41</text>
+    <text class="txt3" x="704" y="593">Cd</text>
+    <text class="txt4" x="704" y="950">Cadmium</text>
+    <text x="0" y="1430">1,7</text>
+    <text class="txt2" x="1400" y="1430">8,64</text>
+  </g>
+  <g transform="translate(24030 8818)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">49</text>
+    <text class="txt2" x="1400" y="0">114,82</text>
+    <text class="txt3" x="704" y="593">In</text>
+    <text class="txt4" x="704" y="950">Indium</text>
+    <text x="0" y="1430">1,8</text>
+    <text class="txt2" x="1400" y="1430">7,31</text>
+  </g>
+  <g transform="translate(25660 8818)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">50</text>
+    <text class="txt2" x="1400" y="0">118,71</text>
+    <text class="txt3" x="704" y="593">Sn</text>
+    <text class="txt4" x="704" y="950">Zinn</text>
+    <text x="0" y="1430">2</text>
+    <text class="txt2" x="1400" y="1430">7,29</text>
+  </g>
+  <g transform="translate(27290 8818)">
+    <use xlink:href="#sq4"/>
+    <text class="txt1">51</text>
+    <text class="txt2" x="1400" y="0">121,76</text>
+    <text class="txt3" x="704" y="593">Sb</text>
+    <text class="txt4" x="704" y="950">Antimon</text>
+    <text x="0" y="1430">2,1</text>
+    <text class="txt2" x="1400" y="1430">6,69</text>
+  </g>
+  <g transform="translate(28920 8818)">
+    <use xlink:href="#sq4"/>
+    <text class="txt1">52</text>
+    <text class="txt2" x="1400" y="0">127,6</text>
+    <text class="txt3" x="704" y="593">Te</text>
+    <text class="txt4" x="704" y="950">Tellur</text>
+    <text x="0" y="1430">2,1</text>
+    <text class="txt2" x="1400" y="1430">6,25</text>
+  </g>
+  <g transform="translate(30550 8818)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">53</text>
+    <text class="txt2" x="1400" y="0">126,9</text>
+    <text class="txt3" x="704" y="593">I</text>
+    <text class="txt4" x="704" y="950">Iod</text>
+    <text x="0" y="1430">2,7</text>
+    <text class="txt2" x="1400" y="1430">4,94</text>
+  </g>
+  <g transform="translate(32180 8818)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">54</text>
+    <text class="txt2" x="1400" y="0">131,29</text>
+    <text class="txt3" x="704" y="593" fill="#f00">Xe</text>
+    <text class="txt4" x="704" y="950">Xenon</text>
+    <text x="0" y="1430">-4,49</text>
+  </g>
+  <g transform="translate(2841 10648)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">55</text>
+    <text class="txt2" x="1400" y="0">132,91</text>
+    <text class="txt3" x="704" y="593">Cs</text>
+    <text class="txt4" x="704" y="950">Caesium</text>
+    <text x="0" y="1430">0,8</text>
+    <text class="txt2" x="1400" y="1430">1,9</text>
+  </g>
+  <g transform="translate(4471 10648)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">56</text>
+    <text class="txt2" x="1400" y="0">137,33</text>
+    <text class="txt3" x="704" y="593">Ba</text>
+    <text class="txt4" x="704" y="950">Barium</text>
+    <text x="0" y="1430">0,9</text>
+    <text class="txt2" x="1400" y="1430">3,65</text>
+  </g>
+  <g transform="translate(6101 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">57</text>
+    <text class="txt2" x="1400" y="0">138,91</text>
+    <text class="txt3" x="704" y="593">La</text>
+    <text class="txt4" x="704" y="950">Lanthan</text>
+    <text x="0" y="1430">1,1</text>
+    <text class="txt2" x="1400" y="1430">6,16</text>
+  </g>
+  <g transform="translate(9361 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">58</text>
+    <text class="txt2" x="1400" y="0">140,12</text>
+    <text class="txt3" x="704" y="593">Ce</text>
+    <text class="txt4" x="704" y="950">Cer</text>
+    <text x="0" y="1430">1,1</text>
+    <text class="txt2" x="1400" y="1430">6,77</text>
+  </g>
+  <g transform="translate(10991 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">59</text>
+    <text class="txt2" x="1400" y="0">140,91</text>
+    <text class="txt3" x="704" y="593">Pr</text>
+    <text class="txt4" x="704" y="950">Praseodym</text>
+    <text x="0" y="1430">1,1</text>
+    <text class="txt2" x="1400" y="1430">6,48</text>
+  </g>
+  <g transform="translate(12621 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">60</text>
+    <text class="txt2" x="1400" y="0">144,24</text>
+    <text class="txt3" x="704" y="593">Nd</text>
+    <text class="txt4" x="704" y="950">Neodym</text>
+    <text x="0" y="1430">1,1</text>
+    <text class="txt2" x="1400" y="1430">7</text>
+  </g>
+  <g transform="translate(14251 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">61</text>
+    <text class="txt2" x="1400" y="0">~145</text>
+    <text class="txt3" x="704" y="593">Pm</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Promethium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">7,22</text>
+  </g>
+  <g transform="translate(15881 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">62</text>
+    <text class="txt2" x="1400" y="0">150,36</text>
+    <text class="txt3" x="704" y="593">Sm</text>
+    <text class="txt4" x="704" y="950">Samarium</text>
+    <text x="0" y="1430">1,2</text>
+    <text class="txt2" x="1400" y="1430">7,54</text>
+  </g>
+  <g transform="translate(17511 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">63</text>
+    <text class="txt2" x="1400" y="0">151,96</text>
+    <text class="txt3" x="704" y="593">Eu</text>
+    <text class="txt4" x="704" y="950">Europium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">5,25</text>
+  </g>
+  <g transform="translate(19141 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">64</text>
+    <text class="txt2" x="1400" y="0">157,25</text>
+    <text class="txt3" x="704" y="593">Gd</text>
+    <text class="txt4" x="704" y="950">Gadolinium</text>
+    <text x="0" y="1430">1,2</text>
+    <text class="txt2" x="1400" y="1430">7,89</text>
+  </g>
+  <g transform="translate(20771 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">65</text>
+    <text class="txt2" x="1400" y="0">158,93</text>
+    <text class="txt3" x="704" y="593">Tb</text>
+    <text class="txt4" x="704" y="950">Terbium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">8,25</text>
+  </g>
+  <g transform="translate(22401 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">66</text>
+    <text class="txt2" x="1400" y="0">162,5</text>
+    <text class="txt3" x="704" y="593">Dy</text>
+    <text class="txt4" x="704" y="950">Dysprosium</text>
+    <text x="0" y="1430">1,2</text>
+    <text class="txt2" x="1400" y="1430">8,56</text>
+  </g>
+  <g transform="translate(24030 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">67</text>
+    <text class="txt2" x="1400" y="0">164,93</text>
+    <text class="txt3" x="704" y="593">Ho</text>
+    <text class="txt4" x="704" y="950">Holmium</text>
+    <text x="0" y="1430">1,2</text>
+    <text class="txt2" x="1400" y="1430">8,78</text>
+  </g>
+  <g transform="translate(25660 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">68</text>
+    <text class="txt2" x="1400" y="0">167,26</text>
+    <text class="txt3" x="704" y="593">Er</text>
+    <text class="txt4" x="704" y="950">Erbium</text>
+    <text x="0" y="1430">1,2</text>
+    <text class="txt2" x="1400" y="1430">9,05</text>
+  </g>
+  <g transform="translate(27290 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">69</text>
+    <text class="txt2" x="1400" y="0">168,93</text>
+    <text class="txt3" x="704" y="593">Tm</text>
+    <text class="txt4" x="704" y="950">Thulium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">9,32</text>
+  </g>
+  <g transform="translate(28920 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">70</text>
+    <text class="txt2" x="1400" y="0">173,05</text>
+    <text class="txt3" x="704" y="593">Yb</text>
+    <text class="txt4" x="704" y="950">Ytterbium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">6,97</text>
+  </g>
+  <g transform="translate(30550 15938)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">71</text>
+    <text class="txt2" x="1400" y="0">174,97</text>
+    <text class="txt3" x="704" y="593">Lu</text>
+    <text class="txt4" x="704" y="950">Lutetium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">9,84</text>
+  </g>
+  <g transform="translate(9361 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">72</text>
+    <text class="txt2" x="1400" y="0">178,49</text>
+    <text class="txt3" x="704" y="593">Hf</text>
+    <text class="txt4" x="704" y="950">Hafnium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">13,31</text>
+  </g>
+  <g transform="translate(10991 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">73</text>
+    <text class="txt2" x="1400" y="0">180,95</text>
+    <text class="txt3" x="704" y="593">Ta</text>
+    <text class="txt4" x="704" y="950">Tantal</text>
+    <text x="0" y="1430">1,5</text>
+    <text class="txt2" x="1400" y="1430">16,68</text>
+  </g>
+  <g transform="translate(12621 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">74</text>
+    <text class="txt2" x="1400" y="0">183,84</text>
+    <text class="txt3" x="704" y="593">W</text>
+    <text class="txt4" x="704" y="950">Wolfram</text>
+    <text x="0" y="1430">2,4</text>
+    <text class="txt2" x="1400" y="1430">19,26</text>
+  </g>
+  <g transform="translate(14251 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">75</text>
+    <text class="txt2" x="1400" y="0">186,21</text>
+    <text class="txt3" x="704" y="593">Re</text>
+    <text class="txt4" x="704" y="950">Rhenium</text>
+    <text x="0" y="1430">1,9</text>
+    <text class="txt2" x="1400" y="1430">21,03</text>
+  </g>
+  <g transform="translate(15881 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">76</text>
+    <text class="txt2" x="1400" y="0">190,23</text>
+    <text class="txt3" x="704" y="593">Os</text>
+    <text class="txt4" x="704" y="950">Osmium</text>
+    <text x="0" y="1430">2,2</text>
+    <text class="txt2" x="1400" y="1430">22,59</text>
+  </g>
+  <g transform="translate(17511 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">77</text>
+    <text class="txt2" x="1400" y="0">192,22</text>
+    <text class="txt3" x="704" y="593">Ir</text>
+    <text class="txt4" x="704" y="950">Iridium</text>
+    <text x="0" y="1430">2,2</text>
+    <text class="txt2" x="1400" y="1430">22,56</text>
+  </g>
+  <g transform="translate(19141 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">78</text>
+    <text class="txt2" x="1400" y="0">195,08</text>
+    <text class="txt3" x="704" y="593">Pt</text>
+    <text class="txt4" x="704" y="950">Platin</text>
+    <text x="0" y="1430">2,3</text>
+    <text class="txt2" x="1400" y="1430">21,45</text>
+  </g>
+  <g transform="translate(20771 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">79</text>
+    <text class="txt2" x="1400" y="0">196,97</text>
+    <text class="txt3" x="704" y="593">Au</text>
+    <text class="txt4" x="704" y="950">Gold</text>
+    <text x="0" y="1430">2,5</text>
+    <text class="txt2" x="1400" y="1430">19,32</text>
+  </g>
+  <g transform="translate(22401 10648)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">80</text>
+    <text class="txt2" x="1400" y="0">200,59</text>
+    <text class="txt3" x="704" y="593" fill="#3465a4">Hg</text>
+    <text class="txt4" x="704" y="950">Quecksilber</text>
+    <text x="0" y="1430">2</text>
+    <text class="txt2" x="1400" y="1430">13,55</text>
+  </g>
+  <g transform="translate(24030 10648)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">81</text>
+    <text class="txt2" x="1400" y="0">204,38</text>
+    <text class="txt3" x="704" y="593">Tl</text>
+    <text class="txt4" x="704" y="950">Thallium</text>
+    <text x="0" y="1430">1,6</text>
+    <text class="txt2" x="1400" y="1430">11,85</text>
+  </g>
+  <g transform="translate(25660 10648)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">82</text>
+    <text class="txt2" x="1400" y="0">207,2</text>
+    <text class="txt3" x="704" y="593">Pb</text>
+    <text class="txt4" x="704" y="950">Blei</text>
+    <text x="0" y="1430">2,3</text>
+    <text class="txt2" x="1400" y="1430">11,34</text>
+  </g>
+  <g transform="translate(27290 10648)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">83</text>
+    <text class="txt2" x="1400" y="0">208,98</text>
+    <text class="txt3" x="704" y="593">Bi</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Bismut</text>
+    <text x="0" y="1430">2</text>
+    <text class="txt2" x="1400" y="1430">9,8</text>
+  </g>
+  <g transform="translate(28920 10648)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">84</text>
+    <text class="txt2" x="1400" y="0">~210</text>
+    <text class="txt3" x="704" y="593">Po</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Polonium</text>
+    <text x="0" y="1430">2</text>
+    <text class="txt2" x="1400" y="1430">9,2</text>
+  </g>
+  <g transform="translate(30550 10648)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">85</text>
+    <text class="txt2" x="1400" y="0">~210</text>
+    <text class="txt3" x="704" y="593">At</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Astat</text>
+    <text x="0" y="1430">2,2</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(32180 10648)">
+    <use xlink:href="#sq5"/>
+    <text class="txt1">86</text>
+    <text class="txt2" x="1400" y="0">~222</text>
+    <text class="txt3" x="704" y="593" fill="#f00">Rn</text>
+    <use xlink:href="#ul3"/>
+    <text class="txt4" x="704" y="950">Radon</text>
+    <text x="0" y="1430">-9,23</text>
+  </g>
+  <g transform="translate(2841 12478)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">87</text>
+    <text class="txt2" x="1400" y="0">~223</text>
+    <text class="txt3" x="704" y="593">Fr</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Francium</text>
+    <text x="0" y="1430">0,7</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(4471 12478)">
+    <use xlink:href="#sq1"/>
+    <text class="txt1">88</text>
+    <text class="txt2" x="1400" y="0">~226</text>
+    <text class="txt3" x="704" y="593">Ra</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Radium</text>
+    <text x="0" y="1430">0,9</text>
+    <text class="txt2" x="1400" y="1430">5,5</text>
+  </g>
+  <g transform="translate(6101 12478)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">89</text>
+    <text class="txt2" x="1400" y="0">~227</text>
+    <text class="txt3" x="704" y="593">Ac</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Actinium</text>
+    <text x="0" y="1430">1,1</text>
+    <text class="txt2" x="1400" y="1430">10,07</text>
+  </g>
+  <g transform="translate(9361 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">90</text>
+    <text class="txt2" x="1400" y="0">232,04</text>
+    <text class="txt3" x="704" y="593">Th</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Thorium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">11,72</text>
+  </g>
+  <g transform="translate(10991 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">91</text>
+    <text class="txt2" x="1400" y="0">231,04</text>
+    <text class="txt3" x="704" y="593">Pa</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Protactinium</text>
+    <text x="0" y="1430">1,5</text>
+    <text class="txt2" x="1400" y="1430">15,37</text>
+  </g>
+  <g transform="translate(12621 17767)" id="Uran">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">92</text>
+    <text class="txt2" x="1400" y="0">238,03</text>
+    <text class="txt3" x="704" y="593">U</text>
+    <use xlink:href="#ul1a"/>
+    <text class="txt4" x="704" y="950">Uran</text>
+    <text x="0" y="1430">1,4</text>
+    <text class="txt2" x="1400" y="1430">18,97</text>
+  </g>
+  <g transform="translate(14251 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">93</text>
+    <text class="txt2" x="1400" y="0">~237</text>
+    <text class="txt3" x="704" y="593">Np</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Neptunium</text>
+    <text x="0" y="1430">1,4</text>
+    <text class="txt2" x="1400" y="1430">20,48</text>
+  </g>
+  <g transform="translate(15881 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">94</text>
+    <text class="txt2" x="1400" y="0">~244</text>
+    <text class="txt3" x="704" y="593">Pu</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Plutonium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">19,74</text>
+  </g>
+  <g transform="translate(17511 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">95</text>
+    <text class="txt2" x="1400" y="0">~243</text>
+    <text class="txt3" x="704" y="593">Am</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Americium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">13,67</text>
+  </g>
+  <g transform="translate(19141 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">96</text>
+    <text class="txt2" x="1400" y="0">~247</text>
+    <text class="txt3" x="704" y="593">Cm</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Curium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">13,51</text>
+  </g>
+  <g transform="translate(20771 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">97</text>
+    <text class="txt2" x="1400" y="0">~247</text>
+    <text class="txt3" x="704" y="593">Bk</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Berkelium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">13,25</text>
+  </g>
+  <g transform="translate(22401 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">98</text>
+    <text class="txt2" x="1400" y="0">~251</text>
+    <text class="txt3" x="704" y="593">Cf</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Californium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">15,1</text>
+  </g>
+  <g transform="translate(24030 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">99</text>
+    <text class="txt2" x="1400" y="0">~252</text>
+    <text class="txt3" x="704" y="593">Es</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Einsteinium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(25660 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">100</text>
+    <text class="txt2" x="1400" y="0">~257</text>
+    <text class="txt3" x="704" y="593">Fm</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Fermium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(27290 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">101</text>
+    <text class="txt2" x="1400" y="0">~258</text>
+    <text class="txt3" x="704" y="593">Md</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Mendelevium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(28920 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">102</text>
+    <text class="txt2" x="1400" y="0">~259</text>
+    <text class="txt3" x="704" y="593">No</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Nobelium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(30550 17767)">
+    <use xlink:href="#sq3"/>
+    <text class="txt1">103</text>
+    <text class="txt2" x="1400" y="0">~262</text>
+    <text class="txt3" x="704" y="593">Lr</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Lawrencium</text>
+    <text x="0" y="1430">1,3</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(9361 12478)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">104</text>
+    <text class="txt2" x="1400" y="0">~261</text>
+    <text class="txt3" x="704" y="593">Rf</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Rutherfordium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(10991 12478)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">105</text>
+    <text class="txt2" x="1400" y="0">~262</text>
+    <text class="txt3" x="704" y="593">Db</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Dubnium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(12621 12478)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">106</text>
+    <text class="txt2" x="1400" y="0">~266</text>
+    <text class="txt3" x="704" y="593">Sg</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Seaborgium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(14251 12478)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">107</text>
+    <text class="txt2" x="1400" y="0">~264</text>
+    <text class="txt3" x="704" y="593">Bh</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Bohrium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(15881 12478)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">108</text>
+    <text class="txt2" x="1400" y="0">~269</text>
+    <text class="txt3" x="704" y="593">Hs</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Hassium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(17511 12478)">
+    <use xlink:href="#sq6"/>
+    <text class="txt1">109</text>
+    <text class="txt2" x="1400" y="0">~268</text>
+    <text class="txt3" x="704" y="593">Mt</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Meitnerium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(19141 12478)">
+    <use xlink:href="#sq6"/>
+    <text class="txt1">110</text>
+    <text class="txt2" x="1400" y="0">~269</text>
+    <text class="txt3" x="704" y="593">Ds</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Darmstadtium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(20771 12478)">
+    <use xlink:href="#sq6"/>
+    <text class="txt1">111</text>
+    <text class="txt2" x="1400" y="0">~280</text>
+    <text class="txt3" x="704" y="593">Rg</text>
+    <use xlink:href="#ul1"/>
+    <text class="txt4" x="704" y="950">Roentgenium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(22401 12478)">
+    <use xlink:href="#sq2"/>
+    <text class="txt1">112</text>
+    <text class="txt2" x="1400" y="0">~277</text>
+    <text class="txt3" x="704" y="593" fill="#999">Cn</text>
+    <use xlink:href="#ul2"/>
+    <text class="txt4" x="704" y="950">Copernicium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(24030 12478)">
+    <use xlink:href="#sq7"/>
+    <text class="txt1">113</text>
+    <text class="txt2" x="1400" y="0">~287</text>
+    <text class="txt3" x="704" y="593" fill="#999">Nh</text>
+    <use xlink:href="#ul2"/>
+    <text class="txt4" x="704" y="950">Nihonium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(25660 12478)">
+    <use xlink:href="#sq7"/>
+    <text class="txt1">114</text>
+    <text class="txt2" x="1400" y="0">~289</text>
+    <text class="txt3" x="704" y="593" fill="#999">Fl</text>
+    <use xlink:href="#ul2"/>
+    <text class="txt4" x="704" y="950">Flerovium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(27290 12478)">
+    <use xlink:href="#sq7"/>
+    <text class="txt1">115</text>
+    <text class="txt2" x="1400" y="0">~288</text>
+    <text class="txt3" x="704" y="593" fill="#999">Mc</text>
+    <use xlink:href="#ul2"/>
+    <text class="txt4" x="704" y="950">Moscovium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(28920 12478)">
+    <use xlink:href="#sq7"/>
+    <text class="txt1">116</text>
+    <text class="txt2" x="1400" y="0">~293</text>
+    <text class="txt3" x="704" y="593" fill="#999">Lv</text>
+    <use xlink:href="#ul2"/>
+    <text class="txt4" x="704" y="950">Livermorium</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(30550 12478)">
+    <use xlink:href="#sq7"/>
+    <text class="txt1">117</text>
+    <text class="txt2" x="1400" y="0">~292</text>
+    <text class="txt3" x="704" y="593" fill="#999">Ts</text>
+    <use xlink:href="#ul2"/>
+    <text class="txt4" x="704" y="950">Tenness</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g transform="translate(32180 12478)">
+    <use xlink:href="#sq7"/>
+    <text class="txt1">118</text>
+    <text class="txt2" x="1400" y="0">~294</text>
+    <text class="txt3" x="704" y="593" fill="#999">Og</text>
+    <use xlink:href="#ul2"/>
+    <text class="txt4" x="704" y="950">Oganesson</text>
+    <text x="0" y="1430">?</text>
+    <text class="txt2" x="1400" y="1430">?</text>
+  </g>
+  <g font-size="529.2" class="txt4">
+    <text x="8434" y="6340" font-size="423.3">Gruppe</text>
+    <text x="3541" y="851">1</text>
+    <text x="5183" y="2681">2</text>
+    <text x="6807" y="6340">3</text>
+    <text x="10068" y="6340">4</text>
+    <text x="11698" y="6340">5</text>
+    <text x="13324" y="6340">6</text>
+    <text x="14957" y="6340">7</text>
+    <text x="16586" y="6340">8</text>
+    <text x="18218" y="6340">9</text>
+    <text x="19834" y="6340">10</text>
+    <text x="21471" y="6340">11</text>
+    <text x="23103" y="6340">12</text>
+    <text x="24727" y="2681">13</text>
+    <text x="26350" y="2681">14</text>
+    <text x="27989" y="2681">15</text>
+    <text x="29612" y="2681">16</text>
+    <text x="31248" y="2681">17</text>
+    <text x="32874" y="851">18</text>
+  </g>
+  <g class="txt2">
+    <text x="1909" y="2352" font-size="423.3">Periode</text>
+    <text transform="translate(2560 2352)" font-size="564.4">I
+    <tspan x="0" dy="1830">II</tspan>
+    <tspan x="0" dy="1830">III</tspan>
+    <tspan x="0" dy="1830">IV</tspan>
+    <tspan x="0" dy="1830">V</tspan>
+    <tspan x="0" dy="1830">VI</tspan>
+    <tspan x="0" dy="1830">VII</tspan>
+    <tspan x="0" dy="1830" fill="#fff">.</tspan></text>
+  </g>
+  <g font-size="423.3" class="txt2">
+    <text x="7658" y="16748">Lanthanoide</text>
+    <text x="7658" y="18578">Actinoide</text>
+  </g>
+  <g id="Legende">
+    <text x="19350" y="4969" font-size="317.5" font-weight="700" class="txt4">Legende</text>
+    <path stroke="#ccc" stroke-width="26.43" stroke-linecap="round" d="m12145 1124.2v3689.4 m5671-3689.4v3689.4"/>
+    <g stroke="#000" stroke-width="13.2">
+      <path d="m9693 760h10524v4417h-10524z" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="26.5"/>
+      <g transform="translate(9924)">
+        <path d="m0,1510h285v285h-285z" fill="#729fcf"/>
+        <path d="m0,1883h285v285h-285z" fill="#cfe7f5"/>
+        <path d="m0,2257h285v285h-285z" fill="#e6e6ff"/>
+        <path d="m0,2827h285v285h-285z" fill="#9f6"/>
+        <path d="m0,3200h285v285h-285z" fill="#ff9"/>
+        <path d="m0,3574h285v285h-285z" fill="#ffd5d5"/>
+        <path d="m0,4144h285v285h-285z" fill="#fff"/>
+      </g>
+      <path d="m10260 1509.6h100v1032h-100" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g font-size="211.7">
+      <text x="10460" y="2101">Metalle</text>
+      <text x="10460" y="3045">Halbmetalle</text>
+      <text x="10460" y="3418">Nichtmetalle</text>
+      <text x="10460" y="3684">unbekannte
+      <tspan x="10460" dy="215">Metalle</tspan></text>
+      <text x="10460" y="4362">unbekannt</text>
+    </g>
+    <use xlink:href="#Uran" transform="translate(1663 -15443)"/>
+    <g fill="none" stroke="#f00" stroke-width="13.2" stroke-linecap="round">
+      <path d="m14300 2160.5-359.97-359.97m1549 359.97 359.97-359.97m-326.97 1980.3 383.57 383.57m-1554.6-383.57-383.57 383.57m1020.6 467.23v-1328m0-1970.2v1130.4"/>
+      <ellipse cx="15000" cy="2978" rx="290" ry="50"/>
+      <path d="m14700 2978.1h-780"/>
+    </g>
+    <g font-size="211.7">
+      <text x="14987" y="1264" class="txt4">Elementsymbol</text>
+      <text x="14357" y="1729" class="txt2">Ordnungszahl</text>
+      <text x="15403" y="1729">Atommasse in u</text>
+      <text x="13850" y="2826" class="txt2">Kein<tspan x="13850" dy="215">stabiles</tspan><tspan x="13850" dy="215">Isotop</tspan></text>
+      <text x="14218" y="4357" class="txt2">Elektronegativität<tspan x="14218" y="4569">nach Pauling</tspan></text>
+      <text x="15752" y="4357">Dichte in g/cm3<tspan x="15752" y="4569">(bei Gasen in g/l)</tspan></text>
+      <text x="14984" y="4825" class="txt4">Elementname</text>
+    </g>
+    <path d="m18288 2537h1677v1288h-1677z" fill="none" stroke="#000" stroke-linejoin="round" stroke-width="13.2"/>
+    <text transform="translate(18280 2260)" font-size="211.7">Aggregatzustand
+    <tspan x="0" dy="215">bei 20°C</tspan>
+    <tspan x="630" dy="345">fest</tspan>
+    <tspan x="630" dy="290">flüssig</tspan>
+    <tspan x="630" dy="290">gasförmig</tspan>
+    <tspan x="630" dy="290">undefiniert</tspan></text>
+    <text transform="translate(18380 2822)" font-size="282.2" class="txt1">Hf
+    <tspan x="0" dy="290" fill="#3465a4">Hg</tspan>
+    <tspan x="0" dy="290" fill="#f00">He</tspan>
+    <tspan x="0" dy="290" fill="#999">Og</tspan></text>
+  </g>
+</svg>
