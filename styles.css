@@ -1594,3 +1594,9 @@ input.ma-st.falsch{border-color:var(--red);border-style:solid;background:color-m
 .zg-svg,.dg-svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px;touch-action:manipulation}
 .zg-knoepfe{align-items:center}
 .dg-daten th,.dg-daten td{text-align:center}
+/* Passwort beim Anmelden anzeigen */
+.pw-feld{position:relative;display:block}
+.pw-feld input{width:100%;padding-right:118px}
+.pw-zeigen{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--ink);font:600 13px Inter,system-ui,sans-serif;padding:6px 8px;border-radius:6px;cursor:pointer}
+.pw-zeigen:hover,.pw-zeigen:focus-visible{background:color-mix(in srgb,var(--gold) 25%,transparent);outline:none}
+.pw-zeigen[aria-pressed="true"]{color:var(--red)}

@@ -1300,7 +1300,7 @@ function viewLogin() {
       <p>Die Lernplattform für individuelles Lernen. Arbeite in deinem Tempo an deinen Aufgaben – deine Lehrperson sieht deinen Fortschritt.</p>
       <form class="form" id="loginForm" autocomplete="on">
         <label>Benutzername<input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-        <label>Passwort<input id="p" name="password" type="password" autocomplete="current-password" required></label>
+        <label>Passwort<span class="pw-feld"><input id="p" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required><button type="button" class="pw-zeigen" aria-label="Passwort anzeigen" aria-pressed="false" title="Passwort anzeigen">👁 <span>Anzeigen</span></button></span></label>
         <div class="msg ${rausText ? '' : 'hidden'}" id="err" role="alert">${esc(rausText)}</div>
         <button class="btn" type="submit">Anmelden</button>
         <p class="small">Passwort vergessen? Frag deine Lehrperson.</p>
@@ -1320,6 +1320,7 @@ function viewLogin() {
     </div>
 
   </section>`;
+  $('.pw-zeigen').onclick = ev => { const b = ev.currentTarget, f = $('#p'), an = f.type === 'password'; f.type = an ? 'text' : 'password'; b.setAttribute('aria-pressed', an); b.setAttribute('aria-label', an ? 'Passwort verbergen' : 'Passwort anzeigen'); b.title = b.getAttribute('aria-label'); b.querySelector('span').textContent = an ? 'Verbergen' : 'Anzeigen'; f.focus(); };
   $('#loginForm').onsubmit = async e => {
     e.preventDefault();
     const btn = e.target.querySelector('button'), err = $('#err');
