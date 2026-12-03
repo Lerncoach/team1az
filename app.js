@@ -2078,7 +2078,8 @@ const CB = () => window.ZOPAMP_COMBAT;
 const cbStufe = id => CB()?.stufe(id) || { id, name: id, icon: '', sek: 12, gewicht: 1 };
 const cbKomp = id => CB()?.liste.find(k => k.id === id);
 const cbKompName = id => { const k = cbKomp(id); return k ? `${fachName(k.fach)} · ${k.titel}` : id; };
-const cbFmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<u>$1</u>');
+/* «___» = Lücke (zuerst ersetzen, sonst würde es als Unterstreichung gelesen), **fett**, __unterstrichen__ */
+const cbFmt = t => esc(t).replace(/_{3,}/g, '\u0001').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<u>$1</u>').replace(/\u0001/g, '<span class="cb-luecke" aria-label="Lücke"></span>');
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const CB_ONLINE = 15000, CB_WEITER = 15000, CB_GNADE = 4000, CB_COUNTDOWN = 5000, CB_EINLADUNG = 45000, CB_COOLDOWN = 5000;
 const CB_POKAL = `<svg class="cb-pokal-svg" viewBox="0 0 120 130" aria-hidden="true"><defs><linearGradient id="cbG" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".45" stop-color="#ffe27a"/><stop offset="1" stop-color="#c99a06"/></linearGradient></defs>

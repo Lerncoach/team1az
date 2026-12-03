@@ -1782,6 +1782,9 @@ body.cb-offen{overflow:hidden}
 .cb-stufe.p2 .cb-sockel{height:110px}
 .cb-stufe.p3 .cb-sockel{height:80px}
 .cb-ende-rang .cb-rang{max-width:640px}
+/* Lücke im Fragetext */
+.cb-luecke{display:inline-block;width:3.2em;height:1em;vertical-align:-.15em;border-bottom:3px solid var(--gold);margin:0 .15em}
+.cb-vliste .cb-luecke,.cb-v-opts .cb-luecke{border-bottom-color:var(--ink);border-bottom-width:2px}
 /* Lehrperson */
 .top nav a[href="#combat"]{font-weight:700}
 .cb-start-form{display:grid;grid-template-columns:minmax(0,.6fr) minmax(0,1.6fr) minmax(0,.7fr) auto;gap:12px;align-items:end;margin:12px 0}
