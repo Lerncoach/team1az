@@ -109,7 +109,7 @@ function demoApi() {
       session: null
     };
   }
-  const fehlend = () => { db.assignments ||= []; db.reflexRunden ||= []; db.reflexionen ||= []; db.klassenEinst ||= {}; db.eigene ||= [];
+  const fehlend = () => { db.assignments ||= []; db.reflexRunden ||= []; db.reflexionen ||= []; db.klassenEinst ||= {}; db.eigene ||= []; db.combat ||= { sessions: [], duels: [], events: [], presence: {} };
     /* Teams: ältere Demo-Daten gehören zu AZ, Team CZ wird ergänzt */
     db.users.forEach(u => { u.team ||= 'az'; }); [db.assignments, db.reflexRunden, db.eigene].forEach(l => l.forEach(x => { x.team ||= 'az'; }));
     db.users.forEach(u => { if (u.team === 'az' && u.role === 'student' && !u.username.startsWith('az-')) u.username = 'az-' + u.username; });
@@ -132,6 +132,81 @@ function demoApi() {
   const team = () => me()?.team || 'az', imTeam = x => (x.team || 'az') === team();
   const teamIds = () => new Set(db.users.filter(imTeam).map(u => u.id)), vonTeam = l => { const ids = teamIds(); return l.filter(r => ids.has(r.user_id)); };
   const nurLehrer = () => { if (me()?.role !== 'teacher') throw new Error('Keine Berechtigung.'); };
+  /* ---- Combat im Demo-Betrieb ---- */
+  function cbDemo() {
+    const C = () => db.combat, iso = t => new Date(t).toISOString(), jetzt = () => Date.now();
+    const sitzung = sid => { const s = C().sessions.find(x => x.id === sid), u = me(); if (!s || !u || s.team !== team() || (u.role !== 'teacher' && s.class_name !== u.class_name)) throw new Error('Kein Zugriff auf diesen Combat.'); return s; };
+    const hier = sid => { const u = me(); if (u?.role === 'student') C().presence[sid + '|' + u.id] = iso(jetzt()); };
+    const abschluss = d => {
+      if (d.status !== 'laeuft') return;
+      const ev = C().events.filter(e => e.duel_id === d.id && e.art === 'antwort'), punkte = {}, richtig = {};
+      d.players.forEach(p => { punkte[p] = ev.filter(e => e.user_id === p).reduce((a, e) => a + e.punkte, 0); richtig[p] = ev.filter(e => e.user_id === p && e.richtig).length; });
+      const raus = d.players.filter(p => C().events.some(e => e.duel_id === d.id && e.user_id === p && e.art === 'raus')), drin = d.players.filter(p => !raus.includes(p));
+      const top = drin.length ? Math.max(...drin.map(p => punkte[p])) : 0, beste = drin.filter(p => punkte[p] === top);
+      Object.assign(d, { status: 'fertig', ended_at: iso(jetzt()), winner: beste.length === 1 && (top > 0 || raus.length) ? beste[0] : null, result: { punkte, richtig, raus, fragen: ev.length ? Math.max(...ev.map(e => e.frage)) + 1 : 0 } });
+    };
+    const stand = d => { const o = {}; C().events.filter(e => e.duel_id === d.id && e.art === 'antwort').forEach(e => { const x = (o[e.user_id] ||= { p: 0, n: 0, r: 0 }); x.p += e.punkte; x.n++; if (e.richtig) x.r++; }); return o; };
+    const kopie = x => JSON.parse(JSON.stringify(x));
+    return {
+      async combatStarten(kl, kompetenz, min = 15) { frisch(); nurLehrer(); const t = jetzt();
+        C().sessions.forEach(s => { if (s.team === team() && s.class_name === kl && new Date(s.ends_at) > t) s.ends_at = iso(t); });
+        const s = { id: 'cs' + t, team: team(), class_name: kl, kompetenz, started_at: iso(t), ends_at: iso(t + Math.min(15, Math.max(1, min)) * 60e3), created_by: sess() };
+        C().sessions.push(s); save(); return kopie(s); },
+      async combatBeenden(sid) { frisch(); nurLehrer(); const s = sitzung(sid); if (new Date(s.ends_at) > jetzt()) s.ends_at = iso(jetzt()); save(); },
+      async combatSessions() { frisch(); nurLehrer(); return kopie(C().sessions.filter(imTeam).sort((a, b) => b.started_at.localeCompare(a.started_at))); },
+      async combatLoeschen(sid) { frisch(); nurLehrer(); sitzung(sid); const ids = new Set(C().duels.filter(d => d.session_id === sid).map(d => d.id));
+        C().sessions = C().sessions.filter(s => s.id !== sid); C().duels = C().duels.filter(d => !ids.has(d.id)); C().events = C().events.filter(e => !ids.has(e.duel_id)); save(); },
+      async combatAktiv() { frisch(); const u = me(); if (!u || u.role !== 'student') return null;
+        const s = C().sessions.filter(x => x.team === u.team && x.class_name === u.class_name && new Date(x.ends_at) > jetzt() - 10 * 60e3).sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
+        return s ? kopie(s) : null; },
+      async combatKlasse() { frisch(); const u = me(); return db.users.filter(x => x.role === 'student' && x.team === u.team && x.class_name === u.class_name && u.class_name).map(x => ({ id: x.id, username: x.username, display_name: x.display_name })); },
+      async combatLage(sid) { frisch(); const s = sitzung(sid); const t = jetzt();
+        if (t < new Date(s.ends_at).getTime() + 10 * 60e3) hier(sid);
+        C().duels.filter(d => d.session_id === sid && d.status === 'offen' && (t - new Date(d.created_at) > 45e3 || t > new Date(s.ends_at))).forEach(d => Object.assign(d, { status: 'zurueck', decided_at: iso(t) }));
+        C().duels.filter(d => d.session_id === sid && d.status === 'laeuft' && (t > new Date(s.ends_at).getTime() + 120e3 || t - new Date(d.started_at) > 20 * 60e3)).forEach(abschluss);
+        save();
+        const pres = {}; for (const [k, v] of Object.entries(C().presence)) { const [a, b] = k.split('|'); if (a === sid) pres[b] = v; }
+        return kopie({ now: iso(t), session: s, duels: C().duels.filter(d => d.session_id === sid).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(d => ({ ...d, stand: stand(d) })), presence: pres }); },
+      async combatEinladen(sid, gegner, lvl) { frisch(); const s = sitzung(sid), u = me(), t = jetzt();
+        if (u.role !== 'student') throw new Error('Nur Schülerinnen und Schüler können herausfordern.');
+        if (t >= new Date(s.ends_at)) throw new Error('Der Combat ist vorbei.');
+        if (!['easy', 'medium', 'hard'].includes(lvl)) throw new Error('Unbekannte Stufe.');
+        gegner = [...new Set(gegner)].filter(g => g !== u.id);
+        if (gegner.length < 1 || gegner.length > 2) throw new Error('Fordere 1 oder 2 Personen heraus.');
+        if (gegner.some(g => !db.users.some(x => x.id === g && x.role === 'student' && x.team === u.team && x.class_name === u.class_name))) throw new Error('Nur Personen aus deiner Klasse.');
+        const D = C().duels.filter(d => d.session_id === sid);
+        if (D.some(d => d.created_by === u.id && d.status === 'abgelehnt' && t - new Date(d.decided_at) < 5000)) throw new Error('Kurz warten: Nach einer Absage kannst du erst nach 5 Sekunden wieder herausfordern.');
+        if (D.some(d => d.status === 'laeuft' && d.players.some(p => p === u.id || gegner.includes(p)))) throw new Error('Diese Person ist gerade in einem Duell.');
+        D.filter(d => d.created_by === u.id && d.status === 'offen').forEach(d => Object.assign(d, { status: 'zurueck', decided_at: iso(t) }));
+        const d = { id: 'cd' + t + Math.random().toString(36).slice(2, 6), session_id: sid, team: s.team, class_name: s.class_name, level: lvl, nr: 1 + Math.floor(Math.random() * 10), created_by: u.id, players: [u.id, ...gegner], accepted: [u.id], status: 'offen', declined_by: null, created_at: iso(t), decided_at: null, started_at: null, ended_at: null, result: null, winner: null };
+        C().duels.push(d); save(); return kopie(d); },
+      async combatAntwort(did, ja) { frisch(); const d = C().duels.find(x => x.id === did); if (!d) throw new Error('Diese Herausforderung gibt es nicht mehr.');
+        const s = sitzung(d.session_id), u = me(), t = jetzt();
+        if (!d.players.includes(u.id) || d.created_by === u.id) throw new Error('Diese Herausforderung gilt nicht dir.');
+        if (d.status !== 'offen') throw new Error('Diese Herausforderung ist nicht mehr offen.');
+        if (!ja) { Object.assign(d, { status: 'abgelehnt', declined_by: u.id, decided_at: iso(t) }); save(); return kopie(d); }
+        if (t >= new Date(s.ends_at)) throw new Error('Der Combat ist vorbei.');
+        const D = C().duels.filter(x => x.session_id === d.session_id);
+        if (D.some(x => x.status === 'laeuft' && x.players.includes(u.id))) throw new Error('Du bist schon in einem Duell.');
+        D.filter(x => x.created_by === u.id && x.status === 'offen').forEach(x => Object.assign(x, { status: 'zurueck', decided_at: iso(t) }));
+        if (!d.accepted.includes(u.id)) d.accepted.push(u.id);
+        if (d.players.every(p => d.accepted.includes(p))) {
+          Object.assign(d, { status: 'laeuft', started_at: iso(t), decided_at: iso(t) });
+          D.filter(x => x !== d && x.status === 'offen' && x.players.some(p => d.players.includes(p))).forEach(x => Object.assign(x, { status: 'zurueck', decided_at: iso(t) }));
+        }
+        save(); return kopie(d); },
+      async combatZurueck(did) { frisch(); const d = C().duels.find(x => x.id === did); if (d && d.created_by === sess() && d.status === 'offen') Object.assign(d, { status: 'zurueck', decided_at: iso(jetzt()) }); save(); },
+      async combatDuell(did) { frisch(); const d = C().duels.find(x => x.id === did); if (!d) throw new Error('Dieses Duell gibt es nicht.');
+        const s = sitzung(d.session_id), u = me(); if (u.role !== 'teacher' && !d.players.includes(u.id)) throw new Error('Kein Zugriff auf dieses Duell.');
+        hier(d.session_id); save();
+        return kopie({ now: iso(jetzt()), session: s, duel: d, events: C().events.filter(e => e.duel_id === did) }); },
+      async combatZug(did, e) { frisch(); const d = C().duels.find(x => x.id === did), u = me(); if (!d || !d.players.includes(u.id)) throw new Error('Kein Zugriff auf dieses Duell.');
+        if (d.status !== 'laeuft') return;
+        if (C().events.some(x => x.duel_id === did && x.user_id === u.id && x.frage === e.frage && x.art === e.art)) return;
+        C().events.push({ id: C().events.length + 1, duel_id: did, user_id: u.id, frage: e.frage, art: e.art, richtig: !!e.richtig, punkte: e.richtig ? Math.min(150, Math.max(0, e.punkte | 0)) : 0, ms: e.ms, antwort: String(e.antwort ?? '').slice(0, 200), created_at: iso(jetzt()) }); save(); },
+      async combatFertig(did) { frisch(); const d = C().duels.find(x => x.id === did); if (!d) throw new Error('Dieses Duell gibt es nicht.'); sitzung(d.session_id); abschluss(d); save(); return kopie(d); }
+    };
+  }
   return {
     async session() { return pub(me()); },
     async signIn(name, pw) {
@@ -184,6 +259,8 @@ function demoApi() {
     async eigeneSpeichern(r) { frisch(); nurLehrer(); const jetzt = new Date().toISOString(), alt = db.eigene.find(x => x.id === r.id && imTeam(x));
       if (alt) Object.assign(alt, { status: r.status, data: r.data, updated_at: jetzt }); else db.eigene.push({ id: r.id, team: team(), status: r.status, data: r.data, created_at: jetzt, updated_at: jetzt }); save(); },
     async eigeneLoeschen(id) { frisch(); nurLehrer(); db.eigene = db.eigene.filter(x => !(x.id === id && imTeam(x))); save(); },
+    /* Combat-Mode (gleiche Regeln wie supabase/8-update-combat.sql) */
+    ...cbDemo(),
     async setFeedback(id, text) { frisch(); nurLehrer(); const r = db.progress.find(x => x.id === id); if (!r) throw new Error('Ergebnis nicht gefunden.'); r.feedback = text || null; r.feedback_at = text ? new Date().toISOString() : null; save(); }
   };
 }
@@ -199,6 +276,8 @@ function loadScript(src) {
 }
 const REFLEX_DAUER = 3 * 3600e3;   /* eine Reflexion bleibt höchstens 3 Stunden offen */
 const UPD4 = t => `${t} Ist das Datenbank-Update (supabase/4-update-training-reflexion.sql) ausgeführt?`;
+const UPD8 = t => `${t} Ist das Datenbank-Update (supabase/8-update-combat.sql) ausgeführt?`;
+const FEHLT = e => /does not exist|relation|schema cache|Could not find/i.test(e?.message || '');
 async function supabaseApi() {
   await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js');
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
@@ -246,7 +325,7 @@ async function supabaseApi() {
       return alleSeiten(() => sb.from('profiles').select('*').eq('role', 'student').order('class_name').order('username'));
     },
     async allProgress() {
-      return alleSeiten(() => sb.from('progress').select('id,user_id,subject,activity_id,activity_title,score,max_score,feedback,completed_at,dauer:details->dauer,tipps:details->tipps').order('completed_at', { ascending: false }));
+      return alleSeiten(() => sb.from('progress').select('id,user_id,subject,activity_id,activity_title,score,max_score,feedback,completed_at,dauer:details->dauer,tipps:details->tipps,gesehen:details->gesehen').order('completed_at', { ascending: false }));
     },
     async resultsOf(id) {
       return alleSeiten(() => sb.from('progress').select('*').eq('user_id', id).order('completed_at', { ascending: false }));
@@ -304,6 +383,32 @@ async function supabaseApi() {
     async sperreAufheben(ids) { const { error } = await sb.from('profiles').update({ gesperrt_bis: null }).in('id', ids); fail(error, UPD4('Die Sperre konnte nicht aufgehoben werden.')); },
     async klassenEinstellungen(kl) { let q = sb.from('class_settings').select('*').eq('class_name', kl); if (me?.team) q = q.eq('team', me.team); const { data, error } = await q.maybeSingle(); if (error) return { hidden: [] }; return { hidden: [], ...(data || {}) }; },
     async setKlassenEinstellungen(kl, d) { const { error } = await sb.from('class_settings').upsert({ team: me?.team || 'az', class_name: kl, ...d, updated_at: new Date().toISOString() }, { onConflict: 'team,class_name' }); fail(error, 'Die Einstellung konnte nicht gespeichert werden. Ist das Datenbank-Update (supabase/7-update-teams.sql) ausgeführt?'); },
+    /* Combat-Mode (supabase/8-update-combat.sql) */
+    async combatStarten(kl, kompetenz, min = 15) {
+      const t = new Date().toISOString();
+      await sb.from('combat_sessions').update({ ends_at: t }).eq('class_name', kl).gt('ends_at', t);
+      const { data, error } = await sb.from('combat_sessions').insert({ class_name: kl, kompetenz }).select().single();
+      fail(error, UPD8('Der Combat konnte nicht gestartet werden.'));
+      if (min < 15) { const ende = new Date(new Date(data.started_at).getTime() + min * 60e3).toISOString(); await sb.from('combat_sessions').update({ ends_at: ende }).eq('id', data.id); data.ends_at = ende; }
+      return data;
+    },
+    async combatBeenden(sid) { const { data } = await sb.rpc('combat_lage', { sid }); const jetzt = data?.now || new Date().toISOString(); const { error } = await sb.from('combat_sessions').update({ ends_at: jetzt }).eq('id', sid).gt('ends_at', jetzt); fail(error); },
+    async combatSessions() { const { data, error } = await sb.from('combat_sessions').select('*').order('started_at', { ascending: false }).limit(100); if (error && FEHLT(error)) return []; fail(error); return data; },
+    async combatLoeschen(sid) { const { error } = await sb.from('combat_sessions').delete().eq('id', sid); fail(error); },
+    async combatAktiv() {
+      if (!me?.class_name) return null;
+      const { data, error } = await sb.from('combat_sessions').select('*').eq('class_name', me.class_name).gt('ends_at', new Date(Date.now() - 10 * 60e3).toISOString()).order('started_at', { ascending: false }).limit(1);
+      if (error) { if (!FEHLT(error)) console.warn(error); return null; }
+      return data[0] || null;
+    },
+    async combatKlasse() { const { data, error } = await sb.rpc('combat_klasse'); fail(error); return data; },
+    async combatLage(sid) { const { data, error } = await sb.rpc('combat_lage', { sid }); fail(error); return data; },
+    async combatEinladen(sid, gegner, lvl) { const { data, error } = await sb.rpc('combat_einladen', { sid, gegner, lvl }); fail(error); return data; },
+    async combatAntwort(did, ja) { const { data, error } = await sb.rpc('combat_antwort', { did, ja }); fail(error); return data; },
+    async combatZurueck(did) { const { error } = await sb.rpc('combat_zurueckziehen', { did }); fail(error); },
+    async combatDuell(did) { const { data, error } = await sb.rpc('combat_duell', { did }); fail(error); return data; },
+    async combatZug(did, e) { const { error } = await sb.rpc('combat_zug', { did, f: e.frage, a: e.art, ok: !!e.richtig, pkt: e.punkte | 0, dauer: e.ms | 0, eingabe: String(e.antwort ?? '') }); fail(error); },
+    async combatFertig(did) { const { data, error } = await sb.rpc('combat_fertig', { did }); fail(error); return data; },
     /* Aufgabeneditor */
     async eigeneAufgaben() { const { data, error } = await sb.from('eigene_aufgaben').select('*').order('updated_at', { ascending: false }); if (error) { if (/does not exist|relation|schema cache/i.test(error.message)) { const e = []; e.fehltTabelle = true; return e; } fail(error); } return data; },
     async eigeneSpeichern(r) { const { error } = await sb.from('eigene_aufgaben').upsert({ id: r.id, status: r.status, data: r.data, updated_at: new Date().toISOString() }); fail(error, 'Die Aufgabe konnte nicht gespeichert werden. Ist das Datenbank-Update (supabase/5-update-editor.sql) ausgeführt?'); },
@@ -339,11 +444,11 @@ function renderNav() {
   marke();
   if (!user) { nav.innerHTML = ''; return; }
   const links = user.role === 'teacher'
-    ? [['lehrer', 'Übersicht'], ['korrektur', 'Korrigieren'], ['inhalte', 'Inhalte'], ['verwalten', 'Schüler verwalten'], ['editor', 'Editor']]
+    ? [['lehrer', 'Übersicht'], ['korrektur', 'Korrigieren'], ['combat', '⚔️ Combat'], ['inhalte', 'Inhalte'], ['verwalten', 'Schüler verwalten'], ['editor', 'Editor']]
     : [['start', 'Meine Fächer']];
   nav.innerHTML = links.map(([k, t]) => `<a href="#${k}" class="${h === k || (k === 'editor' && h.startsWith('editor-')) ? 'on' : ''}${k === 'editor' ? ' nav-editor' : ''}">${k === 'editor' ? '✎ ' : ''}${t}</a>`).join('')
     + `<span class="who">${esc(user.display_name || user.username)}</span><button type="button" id="logout">Abmelden</button>`;
-  $('#logout').onclick = async () => { await api.signOut(); user = null; clearInterval(reflexTimer); location.hash = 'login'; location.reload(); };
+  $('#logout').onclick = async () => { await api.signOut(); user = null; clearInterval(reflexTimer); clearInterval(cbTimer); location.hash = 'login'; location.reload(); };
   $('.logo').href = user.role === 'teacher' ? '#lehrer' : '#start';
 }
 
@@ -375,6 +480,7 @@ async function route() {
       if (h.startsWith('aufgabe-')) return await viewAufgabe(h.slice(8));
       if (h.startsWith('raum-')) return await viewRaum(h.slice(5));
       if (h === 'korrektur') return await viewKorrektur();
+      if (h === 'combat') return await viewCombat();
       if (h === 'editor') return await window.ZoPAmPEditor.liste(edCtx());
       if (h.startsWith('editor-')) return await window.ZoPAmPEditor.bearbeiten(edCtx(), h.slice(7));
       if (h === 'orden') return await viewOrden();
@@ -709,6 +815,8 @@ function heatmapHtml(ks, prog) {
 const BAUSTEINE_STD = ['Sehr gut gelöst – weiter so!', 'Antworte in ganzen Sätzen.', 'Begründe deine Antwort mit einem Beispiel aus dem Text.', 'Achte auf die Gross- und Kleinschreibung.', 'Achte auf die Zeitform.', 'Lies die Aufgabenstellung nochmals genau.', 'Schreibe etwas ausführlicher.', 'Dein Text ist klar gegliedert.'];
 const bausteine = () => store.get('zopamp-bausteine', BAUSTEINE_STD);
 const hatText = a => a.fragen.some(q => q.typ === 'schreiben' || q.typ === 'offen' || q.typ === 'erzaehlung' || q.typ === 'portrait');
+/* Ein Text gilt als korrigiert, wenn die Lehrperson eine Rückmeldung geschrieben ODER ihn mit «Speichern» als angeschaut markiert hat (z. B. nur Punkte vergeben) */
+const kzErledigt = r => !!(r.feedback || r.gesehen || r.details?.gesehen);
 let kzStand = store.get('zopamp-korrektur', { kl: '', aid: '', alle: false, versuche: false });
 async function viewKorrektur() {
   app.innerHTML = '<p class="small">Daten werden geladen …</p>';
@@ -718,7 +826,7 @@ async function viewKorrektur() {
   const ks = students.filter(s => (s.class_name || '') === kzStand.kl), ids = new Set(ks.map(s => s.id));
   const tasks = alleAufgaben().filter(x => hatText(x.a));
   const latest = l => { const m = {}; l.forEach(r => { if (!m[r.user_id] || r.completed_at > m[r.user_id].completed_at) m[r.user_id] = r; }); return Object.values(m); };
-  const zaehlen = aid => { const l = prog.filter(r => r.activity_id === aid && ids.has(r.user_id)); const ll = kzStand.versuche ? l : latest(l); return { total: ll.length, offen: ll.filter(r => !r.feedback).length }; };
+  const zaehlen = aid => { const l = prog.filter(r => r.activity_id === aid && ids.has(r.user_id)); const ll = kzStand.versuche ? l : latest(l); return { total: ll.length, offen: ll.filter(r => !kzErledigt(r)).length }; };
   const mit = tasks.map(x => ({ x, ...zaehlen(x.a.id) })).filter(o => o.total);
   if (kzStand.aid && !mit.some(o => o.x.a.id === kzStand.aid)) kzStand.aid = '';
   store.set('zopamp-korrektur', kzStand);
@@ -726,19 +834,19 @@ async function viewKorrektur() {
     <div class="klassen" role="tablist">${klassen.map(k => `<button type="button" class="klasse-k kz-kl ${k === kzStand.kl ? 'on' : ''}" data-kl="${esc(k)}"><span class="klasse-n">${k ? 'Klasse ' + esc(k) : 'Ohne Klasse'}</span></button>`).join('')}</div>
     <section class="panel"><h2>Aufgaben mit Texten</h2>
       <label class="opt"><input type="checkbox" id="kzVers" ${kzStand.versuche ? 'checked' : ''}><span>Alle Versuche zeigen (sonst nur den neusten pro Kind)</span></label>
-      ${mit.length ? `<ul class="list kz-liste">${mit.sort((a, b) => b.offen - a.offen).map(o => `<li class="${o.x.a.id === kzStand.aid ? 'on' : ''}"><span><b>${esc(o.x.a.titel)}</b> <span class="small">· ${esc([o.x.f.name, o.x.t.titel].join(' · '))}</span></span><span class="row"><span class="small">${o.offen ? `<b class="low">${o.offen} ohne Rückmeldung</b> · ` : ''}${o.total} abgegeben</span><button class="btn sm ${o.offen ? '' : 'ghost'}" type="button" data-aid="${esc(o.x.a.id)}">${o.offen ? 'Korrigieren' : 'Ansehen'}</button></span></li>`).join('')}</ul>`
+      ${mit.length ? `<ul class="list kz-liste">${mit.sort((a, b) => b.offen - a.offen).map(o => `<li class="${o.x.a.id === kzStand.aid ? 'on' : ''}"><span><b>${esc(o.x.a.titel)}</b> <span class="small">· ${esc([o.x.f.name, o.x.t.titel].join(' · '))}</span></span><span class="row"><span class="small">${o.offen ? `<b class="low">${o.offen} nicht korrigiert</b> · ` : ''}${o.total} abgegeben</span><button class="btn sm ${o.offen ? '' : 'ghost'}" type="button" data-aid="${esc(o.x.a.id)}">${o.offen ? 'Korrigieren' : 'Ansehen'}</button></span></li>`).join('')}</ul>`
         : '<p class="small">In dieser Klasse wurden noch keine Texte oder offenen Antworten abgegeben.</p>'}
     </section><div id="kzStapel"></div>`;
   app.querySelectorAll('.kz-kl').forEach(b => b.onclick = () => { kzStand.kl = b.dataset.kl; kzStand.aid = ''; viewKorrektur(); });
   $('#kzVers').onchange = e => { kzStand.versuche = e.target.checked; viewKorrektur(); };
-  app.querySelectorAll('[data-aid]').forEach(b => b.onclick = () => { kzStand.aid = b.dataset.aid; store.set('zopamp-korrektur', kzStand); stapel(); });
+  app.querySelectorAll('[data-aid]').forEach(b => b.onclick = () => { kzStand.aid = b.dataset.aid; store.set('zopamp-korrektur', kzStand); app.querySelectorAll('.kz-liste li').forEach(li => li.classList.toggle('on', li.contains(b))); stapel(); });
   async function stapel() {
     const box = $('#kzStapel'); box.innerHTML = '<p class="small">Texte werden geladen …</p>';
     const x = findeAufgabe(kzStand.aid);
     let rs = (await api.resultsForActivity(kzStand.aid)).filter(r => ids.has(r.user_id));
     if (!kzStand.versuche) rs = latest(rs);
-    rs.sort((a, b) => (!!a.feedback - !!b.feedback) || a.completed_at.localeCompare(b.completed_at));
-    const nur = rs.filter(r => !r.feedback);
+    rs.sort((a, b) => (kzErledigt(a) - kzErledigt(b)) || a.completed_at.localeCompare(b.completed_at));
+    const nur = rs.filter(r => !kzErledigt(r));
     let liste = kzStand.alle || !nur.length ? rs : nur, i = 0;
     const name = id => { const s = ks.find(z => z.id === id); return s ? (s.display_name || s.username) : '?'; };
     const zeige = () => {
@@ -746,8 +854,8 @@ async function viewKorrektur() {
       if (i >= liste.length) { box.innerHTML = `<div class="leer kz-fertig"><b>Fertig – alle ${liste.length} Texte durchgesehen ✓</b><div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" type="button" id="kzNeu">Nochmals von vorne</button></div></div>`; $('#kzNeu').onclick = () => { i = 0; zeige(); }; return; }
       const r = liste[i], d = r.details || {}, ant = Array.isArray(d.antworten) ? d.antworten : [];
       const typ = (a, k) => a.typ || x?.a.fragen[k]?.typ;
-      box.innerHTML = `<section class="panel kz-karte"><div class="kz-nav"><span class="small">${i + 1} von ${liste.length}${nur.length && !kzStand.alle ? ' ohne Rückmeldung' : ''}</span>
-        <label class="opt kz-alle"><input type="checkbox" id="kzAlle" ${kzStand.alle ? 'checked' : ''}><span>auch Texte mit Rückmeldung</span></label></div>
+      box.innerHTML = `<section class="panel kz-karte"><div class="kz-nav"><span class="small">${i + 1} von ${liste.length}${nur.length && !kzStand.alle ? ' noch nicht korrigiert' : ''}</span>
+        <label class="opt kz-alle"><input type="checkbox" id="kzAlle" ${kzStand.alle ? 'checked' : ''}><span>auch bereits korrigierte Texte</span></label></div>
         <h2>${esc(name(r.user_id))} <span class="small">· ${esc(x?.a.titel || r.activity_title)} · ${esc(datum(r.completed_at))}${d.versuch ? ` · ${d.versuch}. Versuch` : ''}${d.dauer != null ? ` · ${Math.round(d.dauer / 60)} Min.` : ''}</span></h2>
         ${flagTags(auffaelligkeiten(r))}
         ${d.vorwissen ? `<div class="antw-vw"><span class="small">Vorwissen</span><p>${esc(d.vorwissen)}</p></div>` : ''}
@@ -770,9 +878,14 @@ async function viewKorrektur() {
         try {
           const neu = ant.map(a => ({ ...a })); let geaendert = false;
           box.querySelectorAll('.kz-pkt input').forEach(inp => { const k = +inp.dataset.k, v = Math.max(0, Math.min(neu[k].max, Math.round((parseFloat(String(inp.value).replace(',', '.')) || 0) * 2) / 2)); if (v !== neu[k].punkte) { neu[k].punkte = v; geaendert = true; } });
-          if (geaendert) { const score = neu.reduce((s, a) => s + (+a.punkte || 0), 0); const det = { ...d, antworten: neu, korrigiert: { am: new Date().toISOString(), vorher: `${r.score} / ${r.max_score}` } }; await api.setScore(r.id, score, det); r.score = score; r.details = det; }
+          const jetzt = new Date().toISOString();
+          if (geaendert) { const score = neu.reduce((s, a) => s + (+a.punkte || 0), 0); const det = { ...d, antworten: neu, gesehen: jetzt, korrigiert: { am: jetzt, vorher: `${r.score} / ${r.max_score}` } }; await api.setScore(r.id, score, det); r.score = score; r.details = det; }
+          else if (!d.gesehen) { const det = { ...d, gesehen: jetzt }; await api.setScore(r.id, r.score, det); r.details = det; }
           const t = fb.value.trim(); if (t !== (r.feedback || '')) { await api.setFeedback(r.id, t); r.feedback = t || null; }
-          toast(geaendert ? 'Punkte und Rückmeldung gespeichert' : 'Gespeichert'); i++; zeige();
+          /* Zähler oben in der Liste sofort nachführen */
+          const pr = prog.find(z => z.id === r.id); if (pr) { pr.feedback = r.feedback; pr.gesehen = r.details?.gesehen || true; }
+          const li = [...app.querySelectorAll('.kz-liste [data-aid]')].find(b => b.dataset.aid === kzStand.aid)?.closest('li'); if (li) { const z = zaehlen(kzStand.aid), sm = li.querySelector('.row .small'), kn = li.querySelector('[data-aid]'); if (sm) sm.innerHTML = `${z.offen ? `<b class="low">${z.offen} nicht korrigiert</b> · ` : '✓ alle korrigiert · '}${z.total} abgegeben`; if (kn) { kn.textContent = z.offen ? 'Korrigieren' : 'Ansehen'; kn.classList.toggle('ghost', !z.offen); } }
+          toast(geaendert ? 'Punkte gespeichert – als korrigiert markiert' : 'Gespeichert – als korrigiert markiert'); i++; zeige();
         } catch (e) { st.textContent = e.message; btn.disabled = false; }
       };
       $('#kzOk').onclick = speichern;
@@ -1741,7 +1854,7 @@ async function viewSchueler(id) {
     <p class="small">Klicke auf ein Ergebnis, um die einzelnen Antworten zu sehen – auch die Antworten auf offene Fragen.</p>
     ${rs.length ? `<div class="ergebnisse">${rs.map(r => { const f = fach(r.subject), p = pct(r), d = r.details || {}; const ant = Array.isArray(d.antworten) ? d.antworten : []; return `
       <details class="erg"><summary><span class="erg-t"><b>${esc(r.activity_title || r.activity_id)}</b><span class="small">${esc(fachName(r.subject))} · ${esc(datum(r.completed_at))}${d.versuch ? ` · ${d.versuch}. Versuch` : ''}${d.dauer != null ? ` · ${d.dauer < 90 ? d.dauer + ' s' : Math.round(d.dauer / 60) + ' Min.'}` : ''}${d.gehoert != null ? ` · Text ${esc(d.gehoert)}× ganz gehört` : ''}${d.tipps ? ` · ${d.tipps} ${d.tipps === 1 ? 'Tipp' : 'Tipps'}` : ''}${d.korrigiert ? ' · Punkte angepasst' : ''}</span>${(() => { const fl = auffaelligkeiten(r, rs); return fl.length ? `<span class="flags">${flagTags(fl)}</span>` : ''; })()}</span>
-        <span class="erg-p">${r.feedback ? '<span class="rm-tag">✎ Rückmeldung</span> ' : r.max_score > 0 ? '' : '<span class="rm-tag offen">Rückmeldung offen</span> '}${r.max_score > 0 ? `<span class="small">${esc(r.score)} / ${esc(r.max_score)}</span> <b class="${tone(p)}">${p} %</b>` : '<b>Text abgegeben</b>'}</span></summary>
+        <span class="erg-p">${r.feedback ? '<span class="rm-tag">✎ Rückmeldung</span> ' : kzErledigt(r) ? '<span class="rm-tag">✓ korrigiert</span> ' : r.max_score > 0 ? '' : '<span class="rm-tag offen">Rückmeldung offen</span> '}${r.max_score > 0 ? `<span class="small">${esc(r.score)} / ${esc(r.max_score)}</span> <b class="${tone(p)}">${p} %</b>` : '<b>Text abgegeben</b>'}</span></summary>
         ${d.vorwissen ? `<div class="antw-vw"><span class="small">Vorwissen</span><p></p></div>`.replace('<p></p>', `<p>${esc(d.vorwissen)}</p>`) : ''}
         <form class="rm-form" data-id="${esc(r.id)}"><label>Rückmeldung an ${esc(s.display_name || s.username)}<textarea rows="3" placeholder="z. B. Dein Lead beantwortet alle W-Fragen. Achte im Textteil auf die Zeitform.">${esc(r.feedback || '')}</textarea></label><div class="row"><button class="btn sm" type="submit">Rückmeldung speichern</button><span class="small rm-st">${r.feedback ? 'Gespeichert am ' + esc(datum(r.feedback_at || r.completed_at)) : r.max_score > 0 ? '' : 'Noch keine Rückmeldung'}</span></div></form>
         ${ant.length ? `<ol class="antw">${ant.map(x => `<li><p class="small">${esc(x.frage)}</p><p>${esc(x.antwort)}</p>${x.max > 0 ? `<span class="pct ${x.punkte >= x.max ? 'good' : x.punkte > 0 ? 'mid' : 'low'}">${esc(x.punkte)} / ${esc(x.max)}</span>` : ''}${x.tipp ? ` <span class="small">· ${x.tipp} ${x.tipp === 1 ? 'Tipp' : 'Tipps'} genutzt</span>` : ''}</li>`).join('')}</ol>` : '<p class="small">Keine Einzelantworten gespeichert.</p>'}
@@ -1952,7 +2065,473 @@ function zugangsliste(neu, fehler) {
   }
 }
 
-async function nachAnmeldung() { await eigeneLaden(); await sichtbarkeitAnwenden(); reflexionBeobachten(); }
+async function nachAnmeldung() { await eigeneLaden(); await sichtbarkeitAnwenden(); reflexionBeobachten(); combatBeobachten(); }
+
+/* ====================================================================
+   Combat-Mode
+   Die Lehrperson startet für eine Klasse einen Combat (höchstens 15 Minuten).
+   Bei allen Kindern der Klasse öffnet sich ein Fenster: Sie fordern sich gegenseitig heraus
+   (1 gegen 1 oder zu dritt), 13 Fragen pro Duell, Stufe Easy / Medium / Hardcore.
+   Punkte: richtig 100 + Tempobonus bis 50. Rangliste: Siege × Stufe (1/2/3), bei Gleichstand Punkte.
+   ==================================================================== */
+const CB = () => window.ZOPAMP_COMBAT;
+const cbStufe = id => CB()?.stufe(id) || { id, name: id, icon: '', sek: 12, gewicht: 1 };
+const cbKomp = id => CB()?.liste.find(k => k.id === id);
+const cbKompName = id => { const k = cbKomp(id); return k ? `${fachName(k.fach)} · ${k.titel}` : id; };
+const cbFmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<u>$1</u>');
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const CB_ONLINE = 15000, CB_WEITER = 15000, CB_GNADE = 4000, CB_COUNTDOWN = 5000, CB_EINLADUNG = 45000, CB_COOLDOWN = 5000;
+const CB_POKAL = `<svg class="cb-pokal-svg" viewBox="0 0 120 130" aria-hidden="true"><defs><linearGradient id="cbG" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".45" stop-color="#ffe27a"/><stop offset="1" stop-color="#c99a06"/></linearGradient></defs>
+  <path d="M30 12h60v26c0 22-13 38-30 38S30 60 30 38z" fill="url(#cbG)" stroke="#7a5a00" stroke-width="2"/>
+  <path d="M30 20H14c0 18 8 28 20 30M90 20h16c0 18-8 28-20 30" fill="none" stroke="url(#cbG)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M52 76h16v18H52z" fill="url(#cbG)"/><path d="M36 94h48l6 16H30z" fill="url(#cbG)" stroke="#7a5a00" stroke-width="2"/><rect x="26" y="110" width="68" height="10" rx="2" fill="#2a2a2a" stroke="#c99a06" stroke-width="2"/>
+  <path d="M60 26l5 10 11 1.5-8 7.5 2 11-10-5.5-10 5.5 2-11-8-7.5 11-1.5z" fill="#fff6cf" opacity=".9"/></svg>`;
+
+/* Rangliste aus den beendeten Duellen */
+function cbRangliste(duels, namen) {
+  const t = {};
+  const z = id => (t[id] ||= { id, name: namen(id), siege: 0, wert: 0, punkte: 0, duelle: 0, s: { easy: 0, medium: 0, hard: 0 } });
+  for (const d of duels.filter(x => x.status === 'fertig')) {
+    for (const p of d.players) { const x = z(p); x.duelle++; x.punkte += d.result?.punkte?.[p] || 0; }
+    if (d.winner) { const x = z(d.winner); x.siege++; x.wert += cbStufe(d.level).gewicht; x.s[d.level]++; }
+  }
+  return Object.values(t).sort((a, b) => b.wert - a.wert || b.punkte - a.punkte || a.name.localeCompare(b.name));
+}
+const cbSiegeText = x => ['easy', 'medium', 'hard'].filter(l => x.s[l]).map(l => `${cbStufe(l).icon}×${x.s[l]}`).join(' ') || '–';
+function cbRangTabelle(rl, ich) {
+  if (!rl.length) return '<p class="small cb-leer">Noch keine Duelle beendet.</p>';
+  return `<table class="cb-rang"><thead><tr><th>#</th><th>Name</th><th title="Siege × Stufe: Easy 1, Medium 2, Hardcore 3">Siegpunkte</th><th>Siege</th><th>Punkte</th></tr></thead><tbody>${rl.map((x, i) => `<tr class="${x.id === ich ? 'ich' : ''}"><td>${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td><b>${esc(x.name)}</b></td><td><b>${x.wert}</b></td><td>${cbSiegeText(x)}</td><td>${x.punkte}</td></tr>`).join('')}</tbody></table>`;
+}
+function cbPodest(rl) {
+  const top = rl.slice(0, 3); if (!top.length) return '';
+  const ord = [top[1], top[0], top[2]];
+  return `<div class="cb-podest">${ord.map((x, i) => x ? `<div class="cb-stufe p${[2, 1, 3][i]}"><span class="cb-pn">${esc(x.name)}</span><span class="cb-pw">${x.wert} Siegpunkte</span><div class="cb-sockel">${[2, 1, 3][i] === 1 ? '🏆' : ['🥈', '', '🥉'][i]}<b>${[2, 1, 3][i]}</b></div></div>` : '<div class="cb-stufe leer"></div>').join('')}</div>`;
+}
+
+/* ---------- Kinder: Fenster, Arena, Duell ---------- */
+let cbTimer = null, cb = null;
+function combatBeobachten() {
+  clearInterval(cbTimer);
+  if (user?.role !== 'student' || !CB()) return;
+  cbTimer = setInterval(cbPruefen, 6000);
+  setTimeout(cbPruefen, 600);
+}
+async function cbPruefen() {
+  if (!user || user.role !== 'student' || cb || reflexOffen || document.hidden) return;
+  try {
+    const s = await api.combatAktiv();
+    if (!s || cb || store.get('zopamp-cb-zu', []).includes(s.id)) return;
+    await cbOeffnen(s);
+  } catch (e) { console.warn(e); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cbPruefen(); });
+const cbJetzt = () => Date.now() + (cb?.off || 0);
+const cbName = id => { if (id === user?.id) return 'Du'; const k = cb?.klasse.find(x => x.id === id); return k ? (k.display_name || ohneKlasse(k.username)) : '?'; };
+const cbNameVoll = id => { const k = cb?.klasse.find(x => x.id === id); return k ? (k.display_name || ohneKlasse(k.username)) : (id === user?.id ? (user.display_name || user.username) : '?'); };
+const ohneKlasse = un => String(un).split('-').pop().toUpperCase();
+async function cbOeffnen(s) {
+  ZA()?.stopp();
+  const box = document.createElement('div');
+  box.className = 'cb-overlay';
+  box.innerHTML = '<div class="cb-buehne" role="dialog" aria-modal="true" aria-label="Combat-Mode"></div>';
+  document.body.appendChild(box); document.body.classList.add('cb-offen');
+  cb = { s, box, el: box.firstChild, off: 0, klasse: [], lage: null, stufe: store.get('zopamp-cb-stufe', 'medium'), wahl: [], cooldownBis: 0, gesehen: new Set(), ansicht: '', duell: null, meldung: '', fertigeDuelle: new Set() };
+  try { cb.klasse = await api.combatKlasse(); } catch (e) { console.warn(e); }
+  try { await cbLageHolen(); } catch (e) { cbSchliessen(); return; }
+  /* Absagen, die schon vorher passiert sind, nicht nochmals melden */
+  (cb.lage?.duels || []).forEach(d => cb.gesehen.add(d.id + d.status));
+  cbZeige(cbJetzt() >= new Date(cb.s.ends_at) ? 'rangliste' : 'intro');
+  cb.poll = setInterval(cbTick, 2500);
+  cb.uhr = setInterval(cbUhr, 500);
+}
+function cbSchliessen(merken) {
+  if (!cb) return;
+  if (merken) store.set('zopamp-cb-zu', [...store.get('zopamp-cb-zu', []).slice(-20), cb.s.id]);
+  clearInterval(cb.poll); clearInterval(cb.uhr); clearInterval(cb.dpoll); clearInterval(cb.dtick);
+  cb.box.remove(); document.body.classList.remove('cb-offen'); cb = null;
+}
+async function cbLageHolen() {
+  const l = await api.combatLage(cb.s.id);
+  if (!cb) return;
+  const off = new Date(l.now).getTime() - Date.now();
+  cb.off = cb.lage ? Math.round(cb.off * 0.7 + off * 0.3) : off;
+  cb.lage = l; cb.s = l.session;
+}
+async function cbTick() {
+  if (!cb || cb.ansicht === 'duell' || cb.ansicht === 'ende') return;
+  try { await cbLageHolen(); } catch (e) { if (/Kein Zugriff/.test(e.message)) return cbSchliessen(); console.warn(e); return; }
+  if (!cb) return;
+  const ich = user.id, l = cb.lage;
+  /* Absage einer eigenen Herausforderung → 5 Sekunden Pause */
+  for (const d of l.duels) {
+    const key = d.id + d.status;
+    if (cb.gesehen.has(key)) continue; cb.gesehen.add(key);
+    if (d.created_by === ich && d.status === 'abgelehnt') { cb.cooldownBis = new Date(d.decided_at).getTime() + CB_COOLDOWN; cb.meldung = `${cbNameVoll(d.declined_by)} hat abgelehnt.`; }
+    if (d.created_by === ich && d.status === 'zurueck' && !cb.zurueckSelbst?.has(d.id)) cb.meldung = 'Deine Herausforderung ist verfallen.';
+  }
+  const mein = l.duels.find(d => d.status === 'laeuft' && d.players.includes(ich) && !cb.fertigeDuelle.has(d.id));
+  if (mein) return cbDuellStarten(mein);
+  if (cbJetzt() >= new Date(cb.s.ends_at) && cb.ansicht !== 'rangliste') return cbZeige('rangliste');
+  if (cb.ansicht === 'lobby' || cb.ansicht === 'rangliste') cbZeige(cb.ansicht);
+}
+function cbUhr() {
+  if (!cb) return;
+  const rest = new Date(cb.s.ends_at) - cbJetzt();
+  cb.el.querySelectorAll('[data-cb-uhr]').forEach(e => { e.textContent = mmss(rest); e.classList.toggle('knapp', rest < 60000); });
+  const cd = cb.cooldownBis - cbJetzt(), b = cb.el.querySelector('#cbLos');
+  if (b && cb.ansicht === 'lobby') { const sperre = cd > 0; b.dataset.cd = sperre ? '1' : ''; if (sperre) { b.disabled = true; b.textContent = `Kurz warten … ${Math.ceil(cd / 1000)} s`; } else if (b.textContent.startsWith('Kurz')) cbZeige('lobby'); }
+  cb.el.querySelectorAll('[data-ablauf]').forEach(e => { e.textContent = Math.max(0, Math.ceil((+e.dataset.ablauf - cbJetzt()) / 1000)) + ' s'; });
+}
+function cbZeige(ansicht) {
+  if (!cb) return;
+  if (cb.ansicht !== ansicht) cb.box.scrollTop = 0;
+  cb.ansicht = ansicht;
+  if (ansicht === 'intro') return cbIntro();
+  if (ansicht === 'lobby') return cbLobby();
+  if (ansicht === 'rangliste') return cbRanglisteZeigen();
+}
+const cbKopf = (titel = '') => `<header class="cb-kopf"><span class="cb-marke">⚔️ Combat</span><span class="cb-komp">${esc(cbKompName(cb.s.kompetenz))}</span>${titel}<span class="cb-uhr" data-cb-uhr title="Verbleibende Zeit">${mmss(new Date(cb.s.ends_at) - cbJetzt())}</span></header>`;
+function cbIntro() {
+  const k = cbKomp(cb.s.kompetenz);
+  cb.el.innerHTML = `<div class="cb-intro">
+    <div class="cb-schwerter" aria-hidden="true"><span>⚔️</span></div>
+    <span class="cb-tag">Combat-Mode aktiviert</span>
+    <h2 class="cb-titel">Bereit für das Duell?</h2>
+    <p class="cb-thema"><b>${esc(k ? fachName(k.fach) : '')}</b> · ${esc(k ? k.titel : cb.s.kompetenz)}</p>
+    <p class="cb-zeit">Die Arena ist offen: <b data-cb-uhr>${mmss(new Date(cb.s.ends_at) - cbJetzt())}</b> Minuten</p>
+    <ul class="cb-regeln">
+      <li><b>Fordere heraus:</b> 1 gegen 1 oder zu dritt. Wähle die Stufe:</li>
+      <li class="cb-stufen-info">${(CB().STUFEN).map(s => `<span><i>${s.icon}</i><b>${s.name}</b><small>${s.sek} s pro Frage · Sieg zählt ${s.gewicht}×</small></span>`).join('')}</li>
+      <li><b>13 Fragen</b> pro Duell. Richtig = 100 Punkte + bis zu 50 Punkte Tempobonus.</li>
+      <li>Wer am meisten Siege holt, gewinnt die Klassenrangliste. Hardcore-Siege zählen dreifach!</li>
+    </ul>
+    <button class="cb-btn gross" type="button" id="cbArena">In die Arena ⚔️</button>
+  </div>`;
+  cb.el.querySelector('#cbArena').onclick = () => cbZeige('lobby');
+  cb.el.querySelector('#cbArena').focus();
+}
+function cbLobby() {
+  const l = cb.lage, ich = user.id, jetzt = cbJetzt(), D = l.duels;
+  const laufend = D.filter(d => d.status === 'laeuft'), imDuell = new Set(laufend.flatMap(d => d.players));
+  const online = id => l.presence[id] && jetzt - new Date(l.presence[id]) < CB_ONLINE;
+  const eingehend = D.filter(d => d.status === 'offen' && d.players.includes(ich) && d.created_by !== ich && !d.accepted.includes(ich));
+  const angenommen = D.filter(d => d.status === 'offen' && d.accepted.includes(ich) && d.created_by !== ich);
+  const ausgehend = D.find(d => d.status === 'offen' && d.created_by === ich);
+  const andere = cb.klasse.filter(k => k.id !== ich).map(k => ({ ...k, on: online(k.id), duell: imDuell.has(k.id) })).sort((a, b) => (b.on - a.on) || cbNameVoll(a.id).localeCompare(cbNameVoll(b.id)));
+  cb.wahl = cb.wahl.filter(id => andere.some(k => k.id === id && k.on && !k.duell));
+  const fertig = D.filter(d => d.status === 'fertig').slice(-6).reverse();
+  const rl = cbRangliste(D, cbNameVoll);
+  const st = cbStufe(cb.stufe), sperre = cb.cooldownBis > jetzt;
+  const namenListe = ids => ids.map(cbName).join(' und ');
+  cb.el.innerHTML = `${cbKopf()}
+  <div class="cb-lobby">
+    <div class="cb-haupt">
+      ${cb.meldung ? `<div class="cb-meldung" role="status">${esc(cb.meldung)}</div>` : ''}
+      ${eingehend.map(d => { const st2 = cbStufe(d.level), mit = d.players.filter(p => p !== ich && p !== d.created_by);
+        return `<div class="cb-anfrage lvl-${d.level}" role="alert"><div class="cb-anf-icon">${st2.icon}</div><div class="cb-anf-text"><b>${esc(cbNameVoll(d.created_by))}</b> fordert dich heraus!<span>${st2.icon} ${st2.name} · ${mit.length ? `zu dritt mit ${esc(cbNameVoll(mit[0]))}` : '1 gegen 1'} · verfällt in <span data-ablauf="${new Date(d.created_at).getTime() + CB_EINLADUNG}">${Math.ceil((new Date(d.created_at).getTime() + CB_EINLADUNG - jetzt) / 1000)} s</span></span></div>
+          <div class="cb-anf-knopf"><button class="cb-btn" type="button" data-ja="${esc(d.id)}">Annehmen ⚔️</button><button class="cb-btn ghost" type="button" data-nein="${esc(d.id)}">Ablehnen</button></div></div>`; }).join('')}
+      ${angenommen.map(d => `<div class="cb-warte"><span class="cb-spinner" aria-hidden="true"></span>Du hast angenommen (${cbStufe(d.level).icon} ${cbStufe(d.level).name}). Warte auf ${esc(namenListe(d.players.filter(p => !d.accepted.includes(p))))} …</div>`).join('')}
+      ${ausgehend ? `<div class="cb-warte"><span class="cb-spinner" aria-hidden="true"></span><div>Du hast <b>${esc(namenListe(ausgehend.players.filter(p => p !== ich)))}</b> herausgefordert (${cbStufe(ausgehend.level).icon} ${cbStufe(ausgehend.level).name}).<br><span class="small">${ausgehend.accepted.length > 1 ? esc(namenListe(ausgehend.accepted.filter(p => p !== ich))) + ' hat angenommen. ' : ''}Warte auf Antwort … <span data-ablauf="${new Date(ausgehend.created_at).getTime() + CB_EINLADUNG}"></span></span></div><button class="cb-btn ghost sm" type="button" id="cbZurueck" data-id="${esc(ausgehend.id)}">Zurückziehen</button></div>` : ''}
+      <section class="cb-box"><h3>1 · Stufe wählen</h3>
+        <div class="cb-stufen" role="radiogroup" aria-label="Stufe">${CB().STUFEN.map(s => `<button type="button" role="radio" aria-checked="${s.id === cb.stufe}" class="cb-stufe-k lvl-${s.id} ${s.id === cb.stufe ? 'on' : ''}" data-stufe="${s.id}"><i>${s.icon}</i><b>${s.name}</b><small>${s.sek} s pro Frage</small><small>Sieg = ${s.gewicht} ${s.gewicht === 1 ? 'Punkt' : 'Punkte'}</small></button>`).join('')}</div>
+      </section>
+      <section class="cb-box"><h3>2 · Gegner wählen <span class="small">(1 oder 2)</span></h3>
+        <div class="cb-leute">${andere.map(k => `<button type="button" class="cb-person ${k.on ? 'on' : 'off'} ${k.duell ? 'duell' : ''} ${cb.wahl.includes(k.id) ? 'gewaehlt' : ''}" data-person="${esc(k.id)}" ${!k.on || k.duell ? 'disabled' : ''} aria-pressed="${cb.wahl.includes(k.id)}"><span class="cb-punkt"></span>${esc(cbNameVoll(k.id))}${k.duell ? ' <small>⚔️ im Duell</small>' : !k.on ? ' <small>nicht da</small>' : ''}</button>`).join('') || '<p class="small">Niemand sonst in der Klasse.</p>'}</div>
+      </section>
+      <button class="cb-btn gross" type="button" id="cbLos" ${!cb.wahl.length || sperre ? 'disabled' : ''}>${sperre ? `Kurz warten … ${Math.ceil((cb.cooldownBis - jetzt) / 1000)} s` : cb.wahl.length ? `${st.icon} ${esc(namenListe(cb.wahl))} herausfordern` : 'Wähle zuerst jemanden aus'}</button>
+    </div>
+    <aside class="cb-seite">
+      <section class="cb-box"><h3>Rangliste</h3>${cbRangTabelle(rl.slice(0, 8), ich)}<p class="small">Siegpunkte: Easy 1 · Medium 2 · Hardcore 3</p></section>
+      <section class="cb-box"><h3>Arena</h3><ul class="cb-ticker">
+        ${laufend.map(d => { const n = Math.max(0, ...Object.values(d.stand || {}).map(x => x.n)); return `<li>⚔️ ${d.players.map(p => esc(cbNameVoll(p))).join(' vs. ')} <span>${cbStufe(d.level).icon} · Frage ${Math.min(13, n + 1)}/13</span></li>`; }).join('')}
+        ${fertig.map(d => `<li>${d.winner ? `🏆 <b>${esc(cbNameVoll(d.winner))}</b> besiegt ${d.players.filter(p => p !== d.winner).map(p => esc(cbNameVoll(p))).join(' und ')}` : `🤝 Unentschieden: ${d.players.map(p => esc(cbNameVoll(p))).join(' – ')}`} <span>${cbStufe(d.level).icon} · ${d.players.map(p => d.result?.punkte?.[p] ?? 0).join(':')}</span></li>`).join('')}
+        ${!laufend.length && !fertig.length ? '<li class="small">Noch keine Duelle. Sei die oder der Erste!</li>' : ''}</ul></section>
+    </aside>
+  </div>`;
+  const el = cb.el;
+  el.querySelectorAll('[data-stufe]').forEach(b => b.onclick = () => { cb.stufe = b.dataset.stufe; store.set('zopamp-cb-stufe', cb.stufe); cbLobby(); });
+  el.querySelectorAll('[data-person]').forEach(b => b.onclick = () => { const id = b.dataset.person, i = cb.wahl.indexOf(id); if (i >= 0) cb.wahl.splice(i, 1); else { cb.wahl.push(id); if (cb.wahl.length > 2) cb.wahl.shift(); } cbLobby(); });
+  const los = el.querySelector('#cbLos');
+  los.onclick = async () => { los.disabled = true; cb.meldung = '';
+    try { await api.combatEinladen(cb.s.id, cb.wahl, cb.stufe); cb.wahl = []; await cbLageHolen(); } catch (e) { cb.meldung = e.message; if (/5 Sekunden/.test(e.message)) cb.cooldownBis = cbJetzt() + 3000; }
+    if (cb) cbLobby(); };
+  el.querySelector('#cbZurueck')?.addEventListener('click', async e => { (cb.zurueckSelbst ||= new Set()).add(e.target.dataset.id); try { await api.combatZurueck(e.target.dataset.id); await cbLageHolen(); } catch (x) { cb.meldung = x.message; } if (cb) cbLobby(); });
+  el.querySelectorAll('[data-ja],[data-nein]').forEach(b => b.onclick = async () => {
+    const ja = !!b.dataset.ja, id = b.dataset.ja || b.dataset.nein; b.disabled = true; cb.meldung = '';
+    try { const d = await api.combatAntwort(id, ja); if (ja && ausgehend) (cb.zurueckSelbst ||= new Set()).add(ausgehend.id); await cbLageHolen(); if (d.status === 'laeuft') return cbDuellStarten(cb.lage.duels.find(x => x.id === d.id) || d); }
+    catch (e) { cb.meldung = e.message; await cbLageHolen().catch(() => {}); }
+    if (cb) cbLobby(); });
+}
+function cbRanglisteZeigen() {
+  const D = cb.lage.duels, rl = cbRangliste(D, cbNameVoll), laufend = D.filter(d => d.status === 'laeuft').length, vorbei = cbJetzt() >= new Date(cb.s.ends_at);
+  const ichPlatz = rl.findIndex(x => x.id === user.id);
+  cb.el.innerHTML = `${cbKopf()}<div class="cb-ende-rang">
+    <span class="cb-tag">${vorbei ? 'Der Combat ist vorbei' : 'Rangliste'}</span>
+    <h2 class="cb-titel">Rangliste der Klasse</h2>
+    ${laufend ? `<p class="cb-warte"><span class="cb-spinner" aria-hidden="true"></span>Es ${laufend === 1 ? 'läuft noch 1 Duell' : `laufen noch ${laufend} Duelle`} – die Rangliste wird laufend aktualisiert.</p>` : ''}
+    ${cbPodest(rl)}
+    ${ichPlatz >= 0 ? `<p class="cb-ich">Du bist auf <b>Platz ${ichPlatz + 1}</b> mit ${rl[ichPlatz].wert} Siegpunkten.</p>` : ''}
+    ${cbRangTabelle(rl, user.id)}
+    <div class="cb-knopfreihe">${vorbei ? '' : '<button class="cb-btn ghost" type="button" id="cbArenaZ">Zurück in die Arena</button>'}<button class="cb-btn" type="button" id="cbZu">Schliessen</button></div>
+  </div>`;
+  cb.el.querySelector('#cbZu').onclick = () => cbSchliessen(true);
+  cb.el.querySelector('#cbArenaZ')?.addEventListener('click', () => cbZeige('lobby'));
+}
+
+/* ---------- Das Duell ---------- */
+function cbDuellStarten(d) {
+  if (!cb || cb.duell?.d.id === d.id) return;
+  clearInterval(cb.dpoll); clearInterval(cb.dtick);
+  cb.ansicht = 'duell';
+  const st = cbStufe(d.level);
+  cb.duell = { d, st, qs: CB().fragen(cb.s.kompetenz, d.level, d.nr), T: st.sek * 1000, ev: [], k: -1, phase: 'countdown', qStart: 0, revStart: 0, meine: {}, weiter: {}, start: new Date(d.started_at).getTime() + CB_COUNTDOWN };
+  /* Wer die Einladung erst später sieht, bekommt trotzdem einen kurzen Countdown */
+  cb.duell.start = Math.max(cb.duell.start, cbJetzt() + 1500);
+  cbDuellRender();
+  cb.dpoll = setInterval(cbDuellPoll, 1000); cbDuellPoll();
+  cb.dtick = setInterval(cbDuellTick, 100);
+}
+async function cbDuellPoll() {
+  const D = cb?.duell; if (!D || D.phase === 'ende') return;
+  try {
+    const r = await api.combatDuell(D.d.id);
+    if (!cb || cb.duell !== D) return;
+    cb.off = Math.round(cb.off * 0.7 + (new Date(r.now) - Date.now()) * 0.3);
+    D.d = r.duel; D.ev = r.events; cb.s = r.session;
+    if (D.d.status !== 'laeuft') return cbDuellEnde();
+    if (D.phase === 'aufloesung' || D.phase === 'warten') cbSpielerAktualisieren();
+  } catch (e) { console.warn(e); }
+}
+const cbEv = (D, p, k, art) => D.ev.find(e => e.user_id === p && e.frage === k && e.art === art);
+function cbAktiv(D) {
+  const ich = user.id;
+  return D.d.players.filter(p => p === ich || (!D.ev.some(e => e.user_id === p && e.art === 'raus') && !(D.k >= 2 && !cbEv(D, p, D.k - 1, 'antwort') && !cbEv(D, p, D.k - 2, 'antwort'))));
+}
+function cbPunkte(D, p) { const ev = D.ev.filter(e => e.user_id === p && e.art === 'antwort'); let s = ev.reduce((a, e) => a + e.punkte, 0); if (p === user.id) for (const [k, m] of Object.entries(D.meine)) if (!ev.some(e => e.frage === +k)) s += m.punkte; return s; }
+function cbDuellTick() {
+  const D = cb?.duell; if (!D) return;
+  const el = cb.el;
+  if (D.phase === 'countdown') {
+    const rest = D.start - cbJetzt(), z = el.querySelector('.cb-countdown b');
+    if (rest <= 0) return cbFrage(0);
+    if (z) { const n = Math.ceil(rest / 1000), t = n > 3 ? '…' : String(n); if (z.textContent !== t) { z.textContent = t; z.classList.remove('puls'); void z.offsetWidth; z.classList.add('puls'); } }
+  } else if (D.phase === 'frage') {
+    const rest = D.T - (Date.now() - D.qStart), bar = el.querySelector('.cb-zeit-bar i'), sz = el.querySelector('.cb-sek');
+    if (bar) bar.style.width = Math.max(0, 100 * rest / D.T) + '%';
+    if (sz) sz.textContent = Math.max(0, Math.ceil(rest / 1000));
+    el.querySelector('.cb-zeit-bar')?.classList.toggle('knapp', rest < Math.min(4000, D.T / 3));
+    if (rest <= 0) cbAntworten(null);
+  } else if (D.phase === 'warten') {
+    if (cbAktiv(D).every(p => p === user.id || cbEv(D, p, D.k, 'antwort')) || Date.now() > D.qStart + D.T + CB_GNADE) cbAufloesen();
+  } else if (D.phase === 'aufloesung') {
+    const rest = CB_WEITER - (Date.now() - D.revStart), sz = el.querySelector('[data-auto]');
+    if (sz) sz.textContent = Math.max(0, Math.ceil(rest / 1000));
+    const alle = cbAktiv(D).every(p => p === user.id ? D.weiter[D.k] : cbEv(D, p, D.k, 'weiter'));
+    if ((alle && D.weiter[D.k]) || rest <= 0) cbNaechste();
+  }
+}
+function cbSenden(e, n = 0) { const D = cb?.duell; if (!D) return; api.combatZug(D.d.id, e).catch(err => { console.warn(err); if (n < 3) setTimeout(() => cbSenden(e, n + 1), 700); }); }
+function cbFrage(k) {
+  const D = cb.duell; D.k = k; D.phase = 'frage'; D.qStart = Date.now();
+  cbDuellRender();
+}
+function cbAntworten(eingabe) {
+  const D = cb.duell; if (D.phase !== 'frage') return;
+  const q = D.qs[D.k], ms = Date.now() - D.qStart, richtig = eingabe != null && CB().pruefe(q, eingabe);
+  const punkte = richtig ? 100 + Math.round(50 * Math.max(0, 1 - ms / D.T)) : 0;
+  D.meine[D.k] = { richtig, punkte, eingabe, zeit: eingabe == null };
+  D.phase = 'warten';
+  cbSenden({ frage: D.k, art: 'antwort', richtig, punkte, ms, antwort: eingabe ?? '' });
+  cbDuellRender();
+}
+function cbAufloesen() { const D = cb.duell; D.phase = 'aufloesung'; D.revStart = Date.now(); cbDuellRender(); }
+function cbNaechste() {
+  const D = cb.duell;
+  if (!D.weiter[D.k]) { D.weiter[D.k] = true; cbSenden({ frage: D.k, art: 'weiter' }); }
+  if (D.k >= D.qs.length - 1 || cbJetzt() >= new Date(cb.s.ends_at)) return cbDuellEnde();
+  cbFrage(D.k + 1);
+}
+function cbWeiterKlick() {
+  const D = cb.duell; if (D.phase !== 'aufloesung' || D.weiter[D.k]) return;
+  D.weiter[D.k] = true; cbSenden({ frage: D.k, art: 'weiter' });
+  cbSpielerAktualisieren();
+}
+function cbSpielerHtml(D) {
+  const ich = user.id, k = D.k;
+  return D.d.players.map(p => {
+    const a = p === ich ? D.meine[k] : cbEv(D, p, k, 'antwort'), w = p === ich ? D.weiter[k] : cbEv(D, p, k, 'weiter'), raus = D.ev.some(e => e.user_id === p && e.art === 'raus');
+    const zeigen = D.phase === 'aufloesung';
+    const status = raus ? '🏳️' : D.phase === 'aufloesung' ? (a ? (a.richtig ? `✓ +${a.punkte}` : '✗') : '–') : (a ? '✔︎ fertig' : D.phase === 'frage' || D.phase === 'warten' ? '…' : '');
+    return `<div class="cb-spieler ${p === ich ? 'ich' : ''} ${zeigen && a ? (a.richtig ? 'r' : 'f') : ''} ${D.phase === 'aufloesung' && w ? 'bereit' : ''}"><span class="cb-sn">${esc(cbName(p))}</span><b class="cb-sp">${cbPunkte(D, p)}</b><span class="cb-ss">${status}${D.phase === 'aufloesung' && w ? ' · bereit' : ''}</span></div>`;
+  }).join('');
+}
+function cbSpielerAktualisieren() { const D = cb?.duell, z = cb?.el.querySelector('.cb-spielerreihe'); if (D && z) z.innerHTML = cbSpielerHtml(D); const b = cb?.el.querySelector('#cbWeiter'); if (b && D.weiter[D.k]) { b.disabled = true; const fehlt = cbAktiv(D).filter(p => p !== user.id && !cbEv(D, p, D.k, 'weiter')); b.innerHTML = fehlt.length ? `Warte auf ${esc(fehlt.map(cbName).join(' und '))} … <small>(<span data-auto></span> s)</small>` : 'Los geht\'s …'; } }
+function cbDuellRender() {
+  cb.box.scrollTop = 0;
+  const D = cb.duell, el = cb.el, q = D.qs[D.k], st = D.st, ich = user.id;
+  const gegner = D.d.players.filter(p => p !== ich).map(cbNameVoll).join(' & ');
+  const kopf = `${cbKopf(`<span class="cb-lvl lvl-${D.d.level}">${st.icon} ${st.name}</span>`)}`;
+  if (D.phase === 'countdown') {
+    el.innerHTML = `${kopf}<div class="cb-countdown"><p class="cb-vs"><b>Du</b> <i>vs.</i> <b>${esc(gegner)}</b></p><b class="puls">…</b><p>${st.icon} ${st.name} · 13 Fragen · ${st.sek} Sekunden pro Frage</p></div>`;
+    return;
+  }
+  const fort = `<div class="cb-fort" aria-label="Frage ${D.k + 1} von ${D.qs.length}">${D.qs.map((_, i) => `<i class="${i < D.k ? 'ok' : i === D.k ? 'jetzt' : ''}"></i>`).join('')}</div>`;
+  const frage = `<div class="cb-frage">${q.svg ? `<div class="cb-svg">${q.svg}</div>` : ''}<p class="cb-f">${cbFmt(q.f)}</p>${q.sub ? `<p class="cb-sub">${cbFmt(q.sub)}</p>` : ''}</div>`;
+  const spieler = `<div class="cb-spielerreihe">${cbSpielerHtml(D)}</div>`;
+  if (D.phase === 'frage') {
+    el.innerHTML = `${kopf}<div class="cb-duell">${spieler}<div class="cb-qkopf"><span>Frage ${D.k + 1} / ${D.qs.length}</span>${fort}<span class="cb-sek">${st.sek}</span></div><div class="cb-zeit-bar"><i></i></div>${frage}
+      ${q.typ === 'wahl' ? `<div class="cb-opts n${q.opts.length}">${q.opts.map((o, i) => `<button type="button" class="cb-opt" data-o="${i}"><kbd>${i + 1}</kbd><span>${cbFmt(o)}</span></button>`).join('')}</div>`
+        : `<form class="cb-eingabe" autocomplete="off"><input name="a" aria-label="Deine Antwort" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Antwort eintippen …"><button class="cb-btn" type="submit">OK ⏎</button></form>`}
+      <button class="cb-aufgeben" type="button">Duell verlassen</button></div>`;
+    el.querySelectorAll('.cb-opt').forEach(b => b.onclick = () => { b.classList.add('gewaehlt'); cbAntworten(q.opts[+b.dataset.o]); });
+    const f = el.querySelector('.cb-eingabe');
+    if (f) { f.onsubmit = e => { e.preventDefault(); const v = f.a.value; if (v.trim()) cbAntworten(v); }; setTimeout(() => f.a.focus(), 30); }
+  } else if (D.phase === 'warten') {
+    const m = D.meine[D.k];
+    el.innerHTML = `${kopf}<div class="cb-duell">${spieler}<div class="cb-qkopf"><span>Frage ${D.k + 1} / ${D.qs.length}</span>${fort}<span></span></div>${frage}
+      <div class="cb-warte gross"><span class="cb-spinner" aria-hidden="true"></span>${m.zeit ? '⏱ Die Zeit ist abgelaufen.' : 'Antwort gespeichert.'} Warte auf die anderen …</div></div>`;
+  } else if (D.phase === 'aufloesung') {
+    const m = D.meine[D.k] || { richtig: false, punkte: 0, zeit: true };
+    el.innerHTML = `${kopf}<div class="cb-duell">${spieler}<div class="cb-qkopf"><span>Frage ${D.k + 1} / ${D.qs.length}</span>${fort}<span></span></div>${frage}
+      <div class="cb-loesung ${m.richtig ? 'r' : 'f'}">
+        <p class="cb-urteil">${m.richtig ? `✓ Richtig! <b>+${m.punkte}</b>` : m.zeit ? '⏱ Zeit abgelaufen' : '✗ Leider falsch'}</p>
+        ${q.typ === 'wahl' ? `<div class="cb-opts n${q.opts.length} zu">${q.opts.map((o, i) => `<div class="cb-opt ${o === q.a ? 'richtig' : o === m.eingabe ? 'falsch' : ''}"><kbd>${i + 1}</kbd><span>${cbFmt(o)}</span></div>`).join('')}</div>`
+          : `<p class="cb-richtig">Richtig: <b>${cbFmt(q.a)}</b>${!m.richtig && m.eingabe ? `<span>Deine Antwort: ${esc(m.eingabe)}</span>` : ''}</p>`}
+        ${q.erkl ? `<p class="cb-erkl">${cbFmt(q.erkl)}</p>` : ''}
+      </div>
+      <button class="cb-btn gross" type="button" id="cbWeiter">${D.k >= D.qs.length - 1 ? 'Zum Resultat' : 'Weiter'} ➜ <small>(automatisch in <span data-auto>${CB_WEITER / 1000}</span> s)</small></button>
+      ${cbJetzt() >= new Date(cb.s.ends_at) ? '<p class="cb-meldung">⏰ Die Combat-Zeit ist um – das war die letzte Frage.</p>' : ''}</div>`;
+    el.querySelector('#cbWeiter').onclick = cbWeiterKlick;
+    el.querySelector('#cbWeiter').focus();
+  }
+  el.querySelector('.cb-aufgeben')?.addEventListener('click', e => {
+    if (!e.target.dataset.sicher) { e.target.dataset.sicher = '1'; e.target.textContent = 'Wirklich aufgeben? Nochmals klicken'; return; }
+    cbDuellEnde(true);
+  });
+}
+/* Tastatur: 1–4 wählt eine Antwort, Enter = Weiter */
+document.addEventListener('keydown', e => {
+  const D = cb?.duell; if (!D || cb.ansicht !== 'duell') return;
+  if (D.phase === 'frage' && /^[1-4]$/.test(e.key) && D.qs[D.k]?.typ === 'wahl') { const b = cb.el.querySelector(`.cb-opt[data-o="${+e.key - 1}"]`); if (b) { e.preventDefault(); b.click(); } }
+});
+async function cbDuellEnde(aufgegeben) {
+  const D = cb?.duell; if (!D || D.phase === 'ende') return;
+  D.phase = 'ende'; cb.ansicht = 'ende';
+  clearInterval(cb.dtick); clearInterval(cb.dpoll);
+  cb.fertigeDuelle.add(D.d.id);
+  if (aufgegeben) {
+    /* Wer das Duell verlässt, beendet es für alle: Es gewinnt, wer gerade vorne liegt. */
+    try { await api.combatZug(D.d.id, { frage: Math.max(0, D.k), art: 'raus' }); await api.combatFertig(D.d.id); } catch (e) { console.warn(e); }
+    if (!cb) return;
+    cb.duell = null; cb.meldung = 'Du hast das Duell verlassen.'; await cbLageHolen().catch(() => {});
+    return cbZeige(cbJetzt() >= new Date(cb.s.ends_at) ? 'rangliste' : 'lobby');
+  }
+  cb.el.innerHTML = `${cbKopf()}<div class="cb-resultat"><div class="cb-warte gross"><span class="cb-spinner" aria-hidden="true"></span>Die Punkte werden gezählt …</div></div>`;
+  let d = D.d;
+  for (let i = 0; i < 6 && cb; i++) {
+    try { d = await api.combatFertig(D.d.id); if (d.status === 'fertig') break; } catch (e) { console.warn(e); }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  if (!cb) return;
+  const ich = user.id, pk = d.result?.punkte || {}, sieger = d.winner;
+  const reihe = [...d.players].sort((a, b) => (b === sieger) - (a === sieger) || (pk[b] || 0) - (pk[a] || 0));
+  cb.el.innerHTML = `${cbKopf()}<div class="cb-resultat ${sieger === ich ? 'sieg' : ''}">
+    ${sieger ? `<div class="cb-pokal">${CB_POKAL}<span class="cb-funken" aria-hidden="true">${'<i></i>'.repeat(14)}</span></div>
+      <span class="cb-tag">${cbStufe(d.level).icon} ${cbStufe(d.level).name} · Sieg zählt ${cbStufe(d.level).gewicht}×</span>
+      <h2 class="cb-titel">${sieger === ich ? 'Du hast gewonnen!' : `${esc(cbNameVoll(sieger))} gewinnt!`}</h2>`
+      : `<div class="cb-pokal unentschieden">🤝</div><h2 class="cb-titel">Unentschieden!</h2>`}
+    ${(d.result?.raus || []).filter(p => p !== ich).length ? `<p class="cb-meldung">🏳️ ${esc(d.result.raus.filter(p => p !== ich).map(cbNameVoll).join(' und '))} ${d.result.raus.length === 1 ? 'hat' : 'haben'} das Duell verlassen.</p>` : ''}
+    <ol class="cb-end-liste">${reihe.map((p, i) => `<li class="${p === sieger ? 'sieger' : ''} ${p === ich ? 'ich' : ''}"><span>${i + 1}.</span><b>${esc(p === ich ? 'Du' : cbNameVoll(p))}${(d.result?.raus || []).includes(p) ? ' 🏳️' : ''}</b><span>${d.result?.richtig?.[p] ?? 0} von ${d.result?.fragen || 0} richtig</span><b>${pk[p] || 0} Punkte</b></li>`).join('')}</ol>
+    <div class="cb-knopfreihe"><button class="cb-btn gross" type="button" id="cbWeiterArena">${cbJetzt() >= new Date(cb.s.ends_at) ? 'Zur Rangliste 🏆' : 'Zurück in die Arena ⚔️'}</button></div>
+  </div>`;
+  cb.el.querySelector('#cbWeiterArena').onclick = async () => { cb.duell = null; await cbLageHolen().catch(() => {}); cbZeige(cbJetzt() >= new Date(cb.s.ends_at) ? 'rangliste' : 'lobby'); };
+}
+
+/* ---------- Lehrperson: Reiter «Combat» ---------- */
+let cbVorschau = store.get('zopamp-cb-vorschau', { k: 'de-verben', s: 'easy', n: 1 });
+async function viewCombat() {
+  if (!CB()) { app.innerHTML = '<div class="msg">Die Combat-Inhalte (inhalte/combat.js) fehlen.</div>'; return; }
+  app.innerHTML = '<p class="small">Daten werden geladen …</p>';
+  let sessions = [], fehlt = false;
+  const students = await api.students();
+  try { sessions = await api.combatSessions(); } catch (e) { fehlt = true; }
+  const klassen = [...new Set(students.map(s => s.class_name || ''))].filter(Boolean).sort();
+  const namen = id => { const s = students.find(x => x.id === id); return s ? (s.display_name || ohnePrefix(s.username)) : 'Gelöscht'; };
+  const jetzt = Date.now(), aktiv = sessions.filter(s => new Date(s.ends_at) > jetzt - 3 * 60e3), alt = sessions.filter(s => !aktiv.includes(s));
+  const faecher = [...new Set(CB().liste.map(k => k.fach))];
+  const kompOpts = sel => faecher.map(f => `<optgroup label="${esc(fachName(f))}">${CB().liste.filter(k => k.fach === f).map(k => `<option value="${k.id}" ${k.id === sel ? 'selected' : ''}>${esc(k.titel)}</option>`).join('')}</optgroup>`).join('');
+  const letzte = store.get('zopamp-cb-start', { kl: klassen[0] || '', k: 'de-verben', min: 15 });
+  app.innerHTML = `<div class="hello"><div><h1>⚔️ Combat-Mode</h1><p>Starte für eine Klasse einen Combat zu einer Kompetenz. Die Kinder fordern sich gegenseitig heraus – 1 gegen 1 oder zu dritt, 13 Fragen pro Duell. Am Schluss gibt es eine Rangliste.</p></div></div>
+    ${fehlt ? '<div class="msg">Der Combat-Mode braucht ein Datenbank-Update: Führe <b>supabase/8-update-combat.sql</b> im Supabase SQL Editor aus.</div>' : ''}
+    <section class="panel cb-start"><h2>Combat starten</h2>
+      <form id="cbStart" class="cb-start-form">
+        <label>Klasse<select name="kl" required>${klassen.map(k => `<option ${k === letzte.kl ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+        <label>Kompetenz<select name="k" required>${kompOpts(letzte.k)}</select></label>
+        <label>Dauer<select name="min">${[15, 10, 5].map(m => `<option value="${m}" ${m === +letzte.min ? 'selected' : ''}>${m} Minuten</option>`).join('')}</select></label>
+        <button class="btn cb-start-btn" type="submit" ${fehlt || !klassen.length ? 'disabled' : ''}>⚔️ Combat starten</button>
+      </form>
+      <p class="small">Bei allen Kindern der Klasse öffnet sich innert weniger Sekunden das Combat-Fenster – auch mitten in einer Aufgabe. Nach Ablauf der Zeit wird nur noch die laufende Frage fertig gespielt, dann erscheint die Rangliste.</p>
+    </section>
+    <div id="cbLive">${aktiv.map(s => `<section class="panel cb-live" data-sid="${esc(s.id)}"><p class="small">Wird geladen …</p></section>`).join('')}</div>
+    ${alt.length ? `<section class="panel"><h2>Vergangene Combats</h2><div class="cb-alt">${alt.slice(0, 30).map(s => `<details class="rf-runde" data-sid="${esc(s.id)}"><summary>${esc(datum(s.started_at))} · Klasse ${esc(s.class_name)} · ${esc(cbKompName(s.kompetenz))}</summary><div class="cb-alt-inhalt"><p class="small">Wird geladen …</p></div></details>`).join('')}</div></section>` : ''}
+    <section class="panel cb-inhalte"><h2>Inhalte der Combats</h2>
+      <p class="small">Jede Kompetenz hat drei Stufen mit je ${CB().N_COMBATS} Combats zu ${CB().N_FRAGEN} Fragen. Welcher Combat gespielt wird, entscheidet der Zufall.</p>
+      <div class="scroll"><table class="stack cb-inh-tab"><thead><tr><th>Fach</th><th>Kompetenz</th><th>Differenzierung</th><th></th></tr></thead><tbody>${CB().liste.map(k => `<tr><td>${esc(fachName(k.fach))}</td><td><b>${esc(k.titel)}</b></td><td class="small">${esc(k.info)}</td><td><button class="btn ghost sm" type="button" data-vorschau="${k.id}">Ansehen</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="cb-stufen-leg">${CB().STUFEN.map(s => `<span><b>${s.icon} ${s.name}</b> · ${s.sek} s pro Frage · Sieg = ${s.gewicht} ${s.gewicht === 1 ? 'Siegpunkt' : 'Siegpunkte'} · ${esc(s.text)}</span>`).join('')}</div>
+      <div id="cbVorschau" class="cb-vorschau">
+        <div class="row"><label>Kompetenz<select id="cbVk">${kompOpts(cbVorschau.k)}</select></label><label>Stufe<select id="cbVs">${CB().STUFEN.map(s => `<option value="${s.id}" ${s.id === cbVorschau.s ? 'selected' : ''}>${s.icon} ${s.name}</option>`).join('')}</select></label><label>Combat<select id="cbVn">${Array.from({ length: CB().N_COMBATS }, (_, i) => `<option ${i + 1 === +cbVorschau.n ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label></div>
+        <ol class="cb-vliste"></ol>
+      </div>
+    </section>`;
+  const vorschau = () => {
+    cbVorschau = { k: $('#cbVk').value, s: $('#cbVs').value, n: +$('#cbVn').value }; store.set('zopamp-cb-vorschau', cbVorschau);
+    $('.cb-vliste').innerHTML = CB().fragen(cbVorschau.k, cbVorschau.s, cbVorschau.n).map(q => `<li>${q.svg ? `<div class="cb-svg klein">${q.svg}</div>` : ''}<p>${cbFmt(q.f)}${q.sub ? ` <span class="small">${cbFmt(q.sub)}</span>` : ''}</p>
+      ${q.typ === 'wahl' ? `<p class="cb-v-opts">${q.opts.map(o => `<span class="${o === q.a ? 'ok' : ''}">${cbFmt(o)}</span>`).join('')}</p>` : `<p class="cb-v-opts"><span class="ok">${cbFmt(q.a)}</span>${q.acc.length > 1 ? `<span class="small">auch richtig: ${q.acc.filter(x => x !== q.a).map(esc).join(' · ')}</span>` : ''}${q.gross ? '<span class="small">Gross/klein zählt</span>' : ''}</p>`}</li>`).join('');
+  };
+  ['#cbVk', '#cbVs', '#cbVn'].forEach(s => $(s).onchange = vorschau); vorschau();
+  app.querySelectorAll('[data-vorschau]').forEach(b => b.onclick = () => { $('#cbVk').value = b.dataset.vorschau; vorschau(); $('#cbVorschau').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('#cbStart').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
+    store.set('zopamp-cb-start', { kl: f.kl.value, k: f.k.value, min: +f.min.value });
+    try { await api.combatStarten(f.kl.value, f.k.value, +f.min.value); toast(`Combat für Klasse ${f.kl.value} gestartet`); viewCombat(); }
+    catch (x) { b.disabled = false; toast(x.message); }
+  };
+  app.querySelectorAll('.cb-alt details').forEach(d => d.addEventListener('toggle', async () => {
+    if (!d.open || d.dataset.geladen) return; d.dataset.geladen = '1';
+    const box = d.querySelector('.cb-alt-inhalt');
+    try { const l = await api.combatLage(d.dataset.sid); const rl = cbRangliste(l.duels, namen), fertig = l.duels.filter(x => x.status === 'fertig');
+      box.innerHTML = `${cbRangTabelle(rl)}<p class="small">${fertig.length} ${fertig.length === 1 ? 'Duell' : 'Duelle'} gespielt.</p><button class="btn danger sm" type="button" data-weg>Combat löschen</button>`;
+      box.querySelector('[data-weg]').onclick = () => dialog('<h2>Combat löschen?</h2><p>Alle Duelle und Ranglisten dieses Combats werden gelöscht.</p>', async () => { await api.combatLoeschen(d.dataset.sid); viewCombat(); });
+    } catch (e) { box.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+  }));
+  const live = async () => {
+    for (const sec of app.querySelectorAll('.cb-live')) {
+      try { const l = await api.combatLage(sec.dataset.sid); if (!sec.isConnected) return; sec.innerHTML = cbLivePanel(l, students, namen); cbLiveBinden(sec, l); }
+      catch (e) { sec.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+    }
+  };
+  if (aktiv.length) { await live(); clearInterval(lehrerTimer); lehrerTimer = setInterval(live, 3000); }
+}
+function cbLivePanel(l, students, namen) {
+  const s = l.session, jetzt = new Date(l.now).getTime(), rest = new Date(s.ends_at) - jetzt, vorbei = rest <= 0;
+  const ks = students.filter(x => x.class_name === s.class_name), D = l.duels;
+  const laufend = D.filter(d => d.status === 'laeuft'), offen = D.filter(d => d.status === 'offen'), fertig = D.filter(d => d.status === 'fertig').reverse();
+  const imDuell = new Set(laufend.flatMap(d => d.players)), online = id => l.presence[id] && jetzt - new Date(l.presence[id]) < CB_ONLINE;
+  const da = ks.filter(k => online(k.id)).length, rl = cbRangliste(D, namen);
+  return `<div class="klasse-kopf"><h2>${vorbei ? 'Beendet' : '<span class="punkt-live" aria-hidden="true"></span>Läuft'} · Klasse ${esc(s.class_name)} · ${esc(cbKompName(s.kompetenz))}</h2>
+      <div class="row"><span class="cb-lp-uhr ${rest < 60000 ? 'knapp' : ''}">${vorbei ? 'Zeit abgelaufen' : mmss(rest)}</span>${vorbei ? '' : '<button class="btn" type="button" data-ende>Combat beenden</button>'}</div></div>
+    <div class="cb-lp-grid">
+      <div><h3>In der Arena · ${da} von ${ks.length}</h3><div class="cb-leute klein">${ks.map(k => `<span class="cb-person ${online(k.id) ? 'on' : 'off'} ${imDuell.has(k.id) ? 'duell' : ''}"><span class="cb-punkt"></span>${esc(namen(k.id))}${imDuell.has(k.id) ? ' ⚔️' : ''}</span>`).join('')}</div>
+        <h3>Laufende Duelle · ${laufend.length}</h3>${laufend.length ? `<ul class="cb-ticker">${laufend.map(d => { const n = Math.max(0, ...d.players.map(p => d.stand?.[p]?.n || 0)); return `<li>${cbStufe(d.level).icon} ${d.players.map(p => `<b>${esc(namen(p))}</b> ${d.stand?.[p]?.p || 0}`).join(' vs. ')} <span>Frage ${Math.min(13, n + 1)}/13</span></li>`; }).join('')}</ul>` : '<p class="small">Keine.</p>'}
+        ${offen.length ? `<h3>Offene Herausforderungen</h3><ul class="cb-ticker">${offen.map(d => `<li>${cbStufe(d.level).icon} ${esc(namen(d.created_by))} → ${d.players.filter(p => p !== d.created_by).map(p => esc(namen(p)) + (d.accepted.includes(p) ? ' ✓' : '')).join(', ')}</li>`).join('')}</ul>` : ''}
+        <h3>Beendete Duelle · ${fertig.length}</h3>${fertig.length ? `<ul class="cb-ticker">${fertig.slice(0, 12).map(d => `<li>${d.winner ? `🏆 <b>${esc(namen(d.winner))}</b> besiegt ${d.players.filter(p => p !== d.winner).map(p => esc(namen(p))).join(' und ')}` : `🤝 ${d.players.map(p => esc(namen(p))).join(' – ')}`} <span>${cbStufe(d.level).icon} ${d.players.map(p => d.result?.punkte?.[p] ?? 0).join(':')}</span></li>`).join('')}</ul>` : '<p class="small">Noch keine.</p>'}
+      </div>
+      <div><h3>Rangliste</h3>${cbRangTabelle(rl)}</div>
+    </div>`;
+}
+function cbLiveBinden(sec, l) {
+  sec.querySelector('[data-ende]')?.addEventListener('click', () => dialog('<h2>Combat beenden?</h2><p>Laufende Duelle spielen nur noch die aktuelle Frage fertig. Danach sehen alle die Rangliste.</p>', async () => { await api.combatBeenden(l.session.id); toast('Combat beendet'); }));
+}
 
 /* ====================================================================
    Eigene Aufgaben aus dem Editor (Tabelle eigene_aufgaben)

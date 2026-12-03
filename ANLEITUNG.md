@@ -51,6 +51,8 @@ Team 1 AZ besteht aus zwei Teilen:
 > **Update (Reflexion mit Vorsatz für nächste Woche):** Hast du die Datenbank schon *vor* diesem Update eingerichtet, führe einmal zusätzlich `supabase/6-update-reflexion-ziele.sql` im SQL Editor aus. Bei einer neuen Einrichtung ist das bereits in `1-einrichtung.sql` enthalten.
 
 > **Update (Zwei Teams AZ und CZ):** Hast du die Datenbank schon *vor* diesem Update eingerichtet, führe einmal zusätzlich `supabase/7-update-teams.sql` aus, und zwar **als letztes** Update-Skript. Bestehende Konten gehören danach zu Team AZ. Bei einer neuen Einrichtung ist das bereits in `1-einrichtung.sql` enthalten.
+
+> **Update (Combat-Mode):** Für den Reiter «⚔️ Combat» führe einmal `supabase/8-update-combat.sql` aus (nach `7-update-teams.sql`). Bei einer neuen Einrichtung ist das bereits in `1-einrichtung.sql` enthalten.
    Unten muss eine Zeile mit `teacher` erscheinen.
 
 ### Schritt 5: Schlüssel in `config.js` eintragen
