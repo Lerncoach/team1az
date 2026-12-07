@@ -2111,20 +2111,22 @@ function cbPodest(rl) {
 
 /* ---------- Kinder: Fenster, Arena, Duell ---------- */
 let cbTimer = null, cb = null;
+/* Nie zwei Anfragen gleichzeitig: Ist die letzte noch unterwegs (langsames WLAN), wird diese Runde ausgelassen. */
+const cbEinzeln = fn => { let laeuft = false; return async (...a) => { if (laeuft) return; laeuft = true; try { return await fn(...a); } finally { laeuft = false; } }; };
 function combatBeobachten() {
   clearInterval(cbTimer);
   if (user?.role !== 'student' || !CB()) return;
-  cbTimer = setInterval(cbPruefen, 6000);
+  cbTimer = setInterval(cbPruefen, 8000);
   setTimeout(cbPruefen, 600);
 }
-async function cbPruefen() {
+const cbPruefen = cbEinzeln(async () => {
   if (!user || user.role !== 'student' || cb || reflexOffen || document.hidden) return;
   try {
     const s = await api.combatAktiv();
     if (!s || cb || store.get('zopamp-cb-zu', []).includes(s.id)) return;
     await cbOeffnen(s);
   } catch (e) { console.warn(e); }
-}
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) cbPruefen(); });
 const cbJetzt = () => Date.now() + (cb?.off || 0);
 const cbName = id => { if (id === user?.id) return 'Du'; const k = cb?.klasse.find(x => x.id === id); return k ? (k.display_name || ohneKlasse(k.username)) : '?'; };
@@ -2142,7 +2144,7 @@ async function cbOeffnen(s) {
   /* Absagen, die schon vorher passiert sind, nicht nochmals melden */
   (cb.lage?.duels || []).forEach(d => cb.gesehen.add(d.id + d.status));
   cbZeige(cbJetzt() >= new Date(cb.s.ends_at) ? 'rangliste' : 'intro');
-  cb.poll = setInterval(cbTick, 2500);
+  cb.poll = setInterval(cbTick, 3000);
   cb.uhr = setInterval(cbUhr, 500);
 }
 function cbSchliessen(merken) {
@@ -2158,7 +2160,7 @@ async function cbLageHolen() {
   cb.off = cb.lage ? Math.round(cb.off * 0.7 + off * 0.3) : off;
   cb.lage = l; cb.s = l.session;
 }
-async function cbTick() {
+const cbTick = cbEinzeln(async () => {
   if (!cb || cb.ansicht === 'duell' || cb.ansicht === 'ende') return;
   try { await cbLageHolen(); } catch (e) { if (/Kein Zugriff/.test(e.message)) return cbSchliessen(); console.warn(e); return; }
   if (!cb) return;
@@ -2173,8 +2175,11 @@ async function cbTick() {
   const mein = l.duels.find(d => d.status === 'laeuft' && d.players.includes(ich) && !cb.fertigeDuelle.has(d.id));
   if (mein) return cbDuellStarten(mein);
   if (cbJetzt() >= new Date(cb.s.ends_at) && cb.ansicht !== 'rangliste') return cbZeige('rangliste');
-  if (cb.ansicht === 'lobby' || cb.ansicht === 'rangliste') cbZeige(cb.ansicht);
-}
+  /* nur neu zeichnen, wenn sich etwas geändert hat (sonst springen die Knöpfe) */
+  const on = Object.entries(l.presence).filter(([, t]) => cbJetzt() - new Date(t) < CB_ONLINE).map(([id]) => id).sort().join();
+  const sig = JSON.stringify([l.duels.map(d => [d.id, d.status, d.accepted.length, d.stand]), on, cb.s.ends_at, cb.meldung]);
+  if ((cb.ansicht === 'lobby' || cb.ansicht === 'rangliste') && sig !== cb.sig) { cb.sig = sig; cbZeige(cb.ansicht); }
+});
 function cbUhr() {
   if (!cb) return;
   const rest = new Date(cb.s.ends_at) - cbJetzt();
@@ -2185,6 +2190,7 @@ function cbUhr() {
 }
 function cbZeige(ansicht) {
   if (!cb) return;
+  cb.sig = null;
   if (cb.ansicht !== ansicht) cb.box.scrollTop = 0;
   cb.ansicht = ansicht;
   if (ansicht === 'intro') return cbIntro();
@@ -2289,10 +2295,11 @@ function cbDuellStarten(d) {
   /* Wer die Einladung erst später sieht, bekommt trotzdem einen kurzen Countdown */
   cb.duell.start = Math.max(cb.duell.start, cbJetzt() + 1500);
   cbDuellRender();
-  cb.dpoll = setInterval(cbDuellPoll, 1000); cbDuellPoll();
+  cb.duell.erst = true;
+  cb.dpoll = setInterval(cbDuellPoll, 1500); cbDuellPoll();
   cb.dtick = setInterval(cbDuellTick, 100);
 }
-async function cbDuellPoll() {
+const cbDuellPoll = cbEinzeln(async () => {
   const D = cb?.duell; if (!D || D.phase === 'ende') return;
   try {
     const r = await api.combatDuell(D.d.id);
@@ -2300,8 +2307,24 @@ async function cbDuellPoll() {
     cb.off = Math.round(cb.off * 0.7 + (new Date(r.now) - Date.now()) * 0.3);
     D.d = r.duel; D.ev = r.events; cb.s = r.session;
     if (D.d.status !== 'laeuft') return cbDuellEnde();
+    if (D.erst) { D.erst = false; if (cbFortsetzen(D)) return; }
     if (D.phase === 'aufloesung' || D.phase === 'warten') cbSpielerAktualisieren();
   } catch (e) { console.warn(e); }
+});
+/* Nach Neuladen der Seite: dort weiterfahren, wo man im Duell war */
+function cbFortsetzen(D) {
+  const meine = D.ev.filter(e => e.user_id === user.id);
+  if (!meine.length) return false;
+  for (const e of meine) {
+    if (e.art === 'antwort') D.meine[e.frage] = { richtig: e.richtig, punkte: e.punkte, eingabe: e.antwort || null, zeit: !e.antwort };
+    if (e.art === 'weiter') D.weiter[e.frage] = true;
+  }
+  const beantwortet = Object.keys(D.meine).map(Number);
+  if (!beantwortet.length) return false;
+  const k = Math.max(...beantwortet);
+  if (D.weiter[k]) { if (k + 1 >= D.qs.length || cbJetzt() >= new Date(cb.s.ends_at)) cbDuellEnde(); else cbFrage(k + 1); }
+  else { D.k = k; cbAufloesen(); }
+  return true;
 }
 const cbEv = (D, p, k, art) => D.ev.find(e => e.user_id === p && e.frage === k && e.art === art);
 function cbAktiv(D) {
@@ -2505,13 +2528,13 @@ async function viewCombat() {
       box.querySelector('[data-weg]').onclick = () => dialog('<h2>Combat löschen?</h2><p>Alle Duelle und Ranglisten dieses Combats werden gelöscht.</p>', async () => { await api.combatLoeschen(d.dataset.sid); viewCombat(); });
     } catch (e) { box.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
   }));
-  const live = async () => {
+  const live = cbEinzeln(async () => {
     for (const sec of app.querySelectorAll('.cb-live')) {
       try { const l = await api.combatLage(sec.dataset.sid); if (!sec.isConnected) return; sec.innerHTML = cbLivePanel(l, students, namen); cbLiveBinden(sec, l); }
       catch (e) { sec.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
     }
-  };
-  if (aktiv.length) { await live(); clearInterval(lehrerTimer); lehrerTimer = setInterval(live, 3000); }
+  });
+  if (aktiv.length) { await live(); clearInterval(lehrerTimer); lehrerTimer = setInterval(live, 4000); }
 }
 function cbLivePanel(l, students, namen) {
   const s = l.session, jetzt = new Date(l.now).getTime(), rest = new Date(s.ends_at) - jetzt, vorbei = rest <= 0;
