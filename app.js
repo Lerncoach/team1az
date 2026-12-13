@@ -38,9 +38,9 @@ const nivListe = t => (t && t.niveaus) || NIV_STD;
 const STERN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
 const niveauBadge = (n, t) => { if (!n) return ''; const l = nivListe(t); return `<span class="niv" title="Niveau ${n}" aria-label="Niveau ${n} von ${l.length}"><span class="sterne">${l.map((_, k) => `<i class="${k < n ? 'voll' : ''}">${STERN}</i>`).join('')}</span><span>Niveau ${n} · ${esc(l[n - 1] || '')}</span></span>`; };
 const USERNAME_OK = /^[a-z0-9][a-z0-9._-]{1,30}$/;
-/* Zwei Teams auf einer Plattform: Jede Lehrperson sieht nur die Klassen ihres Teams.
+/* Mehrere Teams auf einer Plattform: Jede Lehrperson sieht nur die Klassen ihres Teams.
    Benutzernamen beginnen mit dem Team («az-7a-ble», «cz-7a-aha»), damit es 7a und 7b in beiden Teams geben kann. */
-const TEAMS = { az: 'Team 1 AZ', cz: 'Team 2 CZ' };
+const TEAMS = { az: 'Team 1 AZ', cz: 'Team 2 CZ', dm: 'Team 3 DM', bf: 'Team 4 BF' };
 const teamName = t => TEAMS[t] || TEAMS.az;
 const teamPrefix = () => user?.team ? user.team + '-' : '';
 /* Gehört ein Benutzername zu einem anderen Team? (z. B. «cz-7a-aha», während eine AZ-Lehrperson angemeldet ist) */
