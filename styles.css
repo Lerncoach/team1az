@@ -1829,3 +1829,257 @@ body.cb-offen{overflow:hidden}
   .cb-end-liste li{grid-template-columns:auto 1fr;}
 }
 @media print{.cb-overlay{display:none!important}}
+
+/* ====================================================================
+   Taktikraum: Spielbretter in Schwarz, Gold und Rot
+   ==================================================================== */
+.tk-buehne{--tk-gold:#f2c200;--tk-rot:#e0453a}
+.tk-kopf .tk-kopf-knopf{margin-left:auto}
+.tk-kopf .tk-kopf-knopf+.cb-uhr{margin-left:0}
+.tk-kopf-spiel{font-weight:700;color:#e9e3cc}
+.tk-pille{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;align-items:center;gap:8px;padding:12px 18px;border-radius:999px;border:1.5px solid var(--gold);background:#111;color:#fff;font-size:15px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.tk-pille b{color:var(--gold);font-variant-numeric:tabular-nums}
+.tk-pille.ruf{background:var(--red);border-color:#fff;animation:cbPuls 1.2s ease-in-out infinite}
+.tk-pille.ruf b{color:#fff}
+.tk-intro-bild{display:flex;gap:18px;font-size:clamp(42px,8vw,70px);line-height:1}
+.tk-intro-bild span{display:inline-block;animation:tkHuepf 1.8s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(242,194,0,.35))}
+.tk-intro-bild span:nth-child(2){animation-delay:.15s}.tk-intro-bild span:nth-child(3){animation-delay:.3s}.tk-intro-bild span:nth-child(4){animation-delay:.45s}
+@keyframes tkHuepf{0%,100%{transform:translateY(0)}40%{transform:translateY(-12px)}}
+.tk-spiele-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;width:100%}
+.tk-spiele-info span{display:grid;justify-items:center;gap:3px;background:#1d1d1d;border:1px solid #333;border-radius:12px;padding:12px 8px;text-align:center}
+.tk-spiele-info i{font-style:normal;font-size:30px}
+.tk-spiele-info small{color:#a9a9a2;font-size:12px}
+/* Lobby */
+.tk-wahl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.tk-wahl-k{position:relative;display:grid;justify-items:center;gap:2px;padding:14px 6px 10px;border-radius:14px;border:2px solid #333;background:linear-gradient(180deg,#202020,#151515);color:#eee;cursor:pointer;overflow:hidden;transition:transform .12s,border-color .12s}
+.tk-wahl-k:hover{transform:translateY(-3px);border-color:#6b5520}
+.tk-wahl-k.on{border-color:var(--gold);background:linear-gradient(180deg,#3a3016,#1b170c);box-shadow:0 0 0 3px rgba(242,194,0,.18),0 10px 30px rgba(242,194,0,.12)}
+.tk-wahl-bild{font-size:40px;line-height:1.1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.tk-wahl-k b{font-size:15px}
+.tk-wahl-k small{color:#a9a9a2;font-size:12px}
+.tk-wahl-k.sp-hangman{border-style:dashed}
+.tk-regeln{margin-top:12px;color:#cfcfc8;font-size:14px}
+.tk-regeln summary{cursor:pointer;color:#d8c27a;font-weight:600}
+.tk-regeln ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
+.tk-seg{display:inline-flex;flex-wrap:wrap;gap:6px;margin:0 10px 10px 0}
+.tk-seg button{min-height:42px;padding:6px 14px;border-radius:999px;border:1.5px solid #444;background:#1c1c1c;color:#eee;font-weight:700;cursor:pointer}
+.tk-seg button.on{background:var(--gold);color:#111;border-color:var(--gold)}
+.tk-sperre{background:#2a1110;border:1.5px solid var(--red);color:#ffb3ad;border-radius:10px;padding:10px 14px}
+.tk-sperre b{color:#fff;font-variant-numeric:tabular-nums}
+.tk-tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.tk-tabs button{min-width:42px;min-height:38px;border-radius:8px;border:1px solid #3a3a3a;background:#1c1c1c;color:#eee;cursor:pointer;font-size:18px;display:inline-flex;align-items:center;gap:2px;justify-content:center;padding:4px 8px}
+.tk-tabs button small{font-size:10px;font-weight:700;color:#bbb}
+.tk-tabs button.on{border-color:var(--gold);background:#2b2410}
+.tk-rang-titel{font-weight:700;margin-bottom:6px}
+.tk-rang{width:100%;border-collapse:collapse;font-size:14px}
+.tk-rang th{text-align:left;color:#a9a9a2;font-weight:600;font-size:12px;padding:4px 6px;border-bottom:1px solid #333}
+.tk-rang td{padding:6px;border-bottom:1px solid #242424;font-variant-numeric:tabular-nums}
+.tk-rang tr.ich td{background:rgba(242,194,0,.12)}
+.tk-rang tr.trenner td{text-align:center;color:#777;padding:0}
+/* Partie */
+.tk-partie{display:grid;gap:12px;justify-items:center;width:100%}
+.tk-spielerleiste{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
+.tk-sp{display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:999px;background:#1a1a1a;border:2px solid #333;transition:border-color .2s,box-shadow .2s}
+.tk-sp b{display:block;font-size:16px}.tk-sp small{color:#aaa;font-size:12px}
+.tk-sp.dran{border-color:var(--gold);box-shadow:0 0 0 4px rgba(242,194,0,.16),0 0 24px rgba(242,194,0,.25)}
+.tk-sp.ich b{text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px}
+.tk-vs{color:var(--red);font-weight:900}
+.tk-sp-stein{width:28px;height:28px;border-radius:50%;flex:none;box-shadow:inset 0 -3px 6px rgba(0,0,0,.4),0 2px 6px rgba(0,0,0,.5)}
+.tk-sp-stein.sp-vier.f0{background:radial-gradient(circle at 35% 30%,#ff8a7f,#d42a1f 60%,#8a140c)}
+.tk-sp-stein.sp-vier.f1{background:radial-gradient(circle at 35% 30%,#fff2a8,#f2c200 60%,#8a6d00)}
+.tk-sp-stein.sp-muehle.f0,.tk-sp-stein.sp-schach.f0{background:radial-gradient(circle at 35% 30%,#fff,#e6dfcf 60%,#9c937e)}
+.tk-sp-stein.sp-muehle.f1,.tk-sp-stein.sp-schach.f1{background:radial-gradient(circle at 35% 30%,#5a5a5a,#1b1b1b 60%,#000);border:2px solid #c99a06}
+.tk-sp-stein.sp-schiffe.f0{background:radial-gradient(circle at 35% 30%,#7fc2ff,#1e6fd9 60%,#0b2f63)}
+.tk-sp-stein.sp-schiffe.f1{background:radial-gradient(circle at 35% 30%,#ff8a7f,#d42a1f 60%,#8a140c)}
+.tk-status{min-height:30px;text-align:center;font-size:17px;color:#ddd;display:grid;gap:6px}
+.tk-status .dran{color:var(--gold);font-weight:800;font-size:19px}
+.tk-geg-warn{color:#ffd58a}
+.tk-remis{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:#1f1a0d;border:1.5px solid var(--gold);border-radius:12px;padding:8px 14px}
+.tk-brett-box{width:100%;display:grid;justify-items:center}
+.tk-brett-box.fertig{opacity:.92;pointer-events:none;margin-top:6px}
+.tk-aktionen{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;width:100%}
+.tk-aktionen .tk-regeln{margin:0}
+.tk-hinweis{text-align:center;color:#e9e3cc;font-weight:600;margin-top:8px}
+.tk-hinweis.rot{color:#ff7b70}
+.tk-warnung{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,0,0,.72);backdrop-filter:blur(2px)}
+.tk-warnung>div{display:grid;justify-items:center;gap:12px;background:#1a1a1a;border:2px solid var(--red);border-radius:16px;padding:28px 34px;text-align:center;max-width:420px;animation:cbPuls 1s infinite}
+.tk-warn-zahl{font:900 90px/1 "Archivo",sans-serif;color:var(--red);font-variant-numeric:tabular-nums}
+.tk-warnung p{font-size:20px}.tk-warnung small{font-size:14px;color:#bbb}
+/* Ende */
+.tk-ende{display:grid;gap:14px;justify-items:center;width:100%}
+.tk-ende-kopf{display:flex;align-items:center;gap:20px;flex-wrap:wrap;justify-content:center;text-align:left}
+.tk-ende .cb-titel{text-align:left}
+.tk-ende.sieg .cb-titel{color:var(--gold)}
+.tk-grund{color:#cfcfc8;font-size:17px}
+.tk-elo-delta{font-weight:800;font-size:18px;margin-top:4px}
+.tk-elo-delta.plus{color:#6ff09a}.tk-elo-delta.minus{color:#ff7b70}
+/* 4 gewinnt */
+.tk-vier{display:grid;grid-template-columns:repeat(var(--spalten),1fr);gap:0;width:min(560px,100%);padding:12px;border-radius:18px;background:linear-gradient(180deg,#232323,#121212);border:3px solid #b8901a;box-shadow:0 0 0 1px #000,0 18px 50px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.06)}
+.tk-v-spalte{position:relative;display:grid;gap:0;padding:0;border:0;background:transparent;border-radius:10px;cursor:pointer}
+.tk-v-spalte:disabled{cursor:default}
+.tk-vier.aktiv .tk-v-spalte:not(:disabled):hover{background:rgba(242,194,0,.09)}
+.tk-v-loch{aspect-ratio:1;margin:5%;border-radius:50%;background:#050505;box-shadow:inset 0 4px 8px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.07);display:grid;place-items:center;overflow:visible}
+.tk-v-stein{width:88%;height:88%;border-radius:50%;display:block;box-shadow:inset 0 -4px 8px rgba(0,0,0,.35),inset 0 4px 6px rgba(255,255,255,.25),0 2px 4px rgba(0,0,0,.6)}
+.tk-v-stein.p0{background:radial-gradient(circle at 35% 30%,#ff8a7f,#d42a1f 55%,#8a140c)}
+.tk-v-stein.p1{background:radial-gradient(circle at 35% 30%,#fff2a8,#f2c200 55%,#8a6d00)}
+.tk-v-stein.neu{animation:tkFall calc(.12s + var(--fall) * .06s) cubic-bezier(.5,0,.75,0) both,tkPlopp .25s ease-out calc(.12s + var(--fall) * .06s)}
+@keyframes tkFall{from{transform:translateY(calc(var(--fall) * -112% - 60%))}to{transform:translateY(0)}}
+@keyframes tkPlopp{50%{transform:scale(1.08,.92)}}
+.tk-v-stein.sieg{animation:tkSieg 1s ease-in-out infinite alternate;box-shadow:0 0 0 3px #fff,0 0 22px #fff}
+@keyframes tkSieg{to{transform:scale(1.08)}}
+.tk-v-geist{position:absolute;left:50%;top:-30px;width:34px;height:34px;margin-left:-17px;border-radius:50%;opacity:0;transition:opacity .12s;pointer-events:none}
+.tk-v-geist.p0{background:radial-gradient(circle at 35% 30%,#ff8a7f,#d42a1f)}.tk-v-geist.p1{background:radial-gradient(circle at 35% 30%,#fff2a8,#f2c200)}
+.tk-vier.aktiv .tk-v-spalte:not(:disabled):hover .tk-v-geist{opacity:.85}
+.tk-partie.sp-vier .tk-brett-box{padding-top:30px}
+/* Mühle */
+.tk-muehle{display:grid;justify-items:center;gap:8px;width:min(520px,100%)}
+.tk-m-brett{width:100%;height:auto;border-radius:18px;background:radial-gradient(ellipse at 30% 20%,#3a2c18,#1a130a 70%);border:3px solid #b8901a;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.tk-m-linien rect,.tk-m-linien path{fill:none;stroke:#d9b44a;stroke-width:4;stroke-linecap:round;opacity:.85}
+.tk-m-loch{fill:#d9b44a}
+.tk-m-stein{stroke-width:2;filter:drop-shadow(0 3px 3px rgba(0,0,0,.7))}
+.tk-m-stein.s0{fill:#efe8d8;stroke:#9c937e}
+.tk-m-stein.s1{fill:#1b1b1b;stroke:#c99a06}
+.tk-m-ring{fill:none;stroke-width:2}
+.tk-m-ring.s0{stroke:#c9bfa6}.tk-m-ring.s1{stroke:#444}
+.tk-m-ziel{fill:transparent;stroke:transparent;stroke-width:3}
+.tk-m-p.klick{cursor:pointer}
+.tk-m-p.ziel .tk-m-ziel{fill:rgba(242,194,0,.18);stroke:rgba(242,194,0,.6);stroke-dasharray:5 4}
+.tk-m-p.wahl .tk-m-ziel{stroke:#f2c200}
+.tk-m-p.klick:hover .tk-m-ziel{fill:rgba(242,194,0,.3)}
+.tk-m-p.gewaehlt .tk-m-ziel{stroke:#fff;stroke-width:4;stroke-dasharray:none}
+.tk-m-p.letzt .tk-m-stein{stroke:#e0453a;stroke-width:3}
+.tk-m-p.muehle .tk-m-ring{stroke:#f2c200;stroke-width:3}
+.tk-m-weg{fill:none;stroke:#e0453a;stroke-width:3;stroke-dasharray:4 4;animation:tkWeg 1.5s ease-out forwards}
+@keyframes tkWeg{to{opacity:0;transform-origin:center;r:28}}
+.tk-m-hand{display:flex;gap:4px;min-height:22px;flex-wrap:wrap;justify-content:center}
+.tk-m-hand i{width:20px;height:20px;border-radius:50%;box-shadow:0 2px 3px rgba(0,0,0,.6)}
+.tk-m-hand.s0 i{background:radial-gradient(circle at 35% 30%,#fff,#d8cfbb)}
+.tk-m-hand.s1 i{background:radial-gradient(circle at 35% 30%,#555,#111);border:1.5px solid #c99a06}
+/* Schach */
+.tk-schach{display:grid;justify-items:center;gap:8px;width:min(560px,100%);position:relative}
+.tk-schach-brett{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;border:4px solid #b8901a;border-radius:6px;box-shadow:0 0 0 1px #000,0 18px 50px rgba(0,0,0,.55);overflow:hidden}
+.tk-sf{position:relative;display:grid;place-items:center;user-select:none;aspect-ratio:1;min-width:0;min-height:0;overflow:hidden}
+.tk-sf.h{background:#e9d9b0}.tk-sf.d{background:#8a6a3c}
+.tk-sf.letzt.h{background:#f3e27a}.tk-sf.letzt.d{background:#c3a43c}
+.tk-sf.gewaehlt{box-shadow:inset 0 0 0 4px #f2c200}
+.tk-sf.ziel::after{content:"";width:28%;height:28%;border-radius:50%;background:rgba(20,20,20,.38)}
+.tk-sf.schlag::after{content:"";position:absolute;inset:6%;border-radius:50%;border:5px solid rgba(212,42,31,.6)}
+.tk-sf.schach{background:radial-gradient(circle,#ff6b5f 0%,#d42a1f 45%,transparent 75%),#8a6a3c}
+.tk-sf.klick{cursor:pointer}
+.tk-sf.klick:hover{filter:brightness(1.08)}
+.tk-sk{position:absolute;font-size:10px;font-weight:700;opacity:.7;pointer-events:none}
+.tk-sk.r{left:3px;top:2px}.tk-sk.c{right:4px;bottom:1px}
+.tk-sf.h .tk-sk{color:#8a6a3c}.tk-sf.d .tk-sk{color:#e9d9b0}
+.tk-fig{font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans","Apple Symbols",serif;font-size:min(8.5vw,52px);line-height:1;position:relative;z-index:1;pointer-events:none}
+.tk-fig.w{color:#fffdf5;-webkit-text-stroke:1.4px #2a2a2a;text-shadow:0 3px 4px rgba(0,0,0,.45)}
+.tk-fig.b{color:#141414;-webkit-text-stroke:1px #d9b44a;text-shadow:0 3px 4px rgba(0,0,0,.45)}
+.tk-geschlagen{min-height:30px;display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+.tk-geschlagen .tk-fig{font-size:24px}
+.tk-umw{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:5;display:grid;grid-template-columns:repeat(4,auto);gap:8px;background:#151515;border:2px solid var(--gold);border-radius:14px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.7)}
+.tk-umw p{grid-column:1/-1;text-align:center;font-weight:700}
+.tk-umw button{display:grid;justify-items:center;gap:4px;padding:8px 10px;border-radius:10px;border:1.5px solid #444;background:#c9b48a;cursor:pointer}
+.tk-umw button:hover{border-color:var(--gold);background:#e9d9b0}
+.tk-umw small{color:#222;font-weight:700}
+.tk-zugliste{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 0;padding-left:22px;max-height:84px;overflow:auto;width:100%;font-size:13px;color:#cfcfc8;font-variant-numeric:tabular-nums}
+.tk-zugliste li{min-width:90px}
+/* Schiffe versenken */
+.tk-schiffe{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;width:100%;align-items:start}
+.tk-meer-box h4{margin-bottom:6px;color:#d8c27a;font-size:15px}
+.tk-meer-box h4 small{color:#aaa;font-weight:500}
+.tk-meer{display:grid;grid-template-columns:22px repeat(10,1fr);gap:2px;padding:8px;border-radius:12px;background:linear-gradient(180deg,#0a1f33,#06131f);border:2px solid #1f4c74;box-shadow:inset 0 0 40px rgba(0,80,160,.25),0 12px 30px rgba(0,0,0,.5)}
+.tk-meer.gegner.aktiv{border-color:var(--gold);box-shadow:inset 0 0 40px rgba(0,80,160,.25),0 0 0 3px rgba(242,194,0,.2),0 12px 30px rgba(0,0,0,.5)}
+.tk-ko,.tk-ecke{display:grid;place-items:center;font-size:11px;color:#7fa8cc;font-weight:700}
+.tk-zelle{position:relative;aspect-ratio:1;border-radius:4px;background:radial-gradient(circle at 30% 30%,#174a75,#0d2d4a);display:grid;place-items:center;overflow:hidden}
+.tk-zelle.klick{cursor:crosshair}
+.tk-meer.gegner.aktiv .tk-zelle.klick:hover{background:radial-gradient(circle,#f2c200 0 18%,#174a75 20%);outline:2px solid var(--gold)}
+.tk-schiff{position:absolute;inset:8% 0;background:linear-gradient(180deg,#9aa3ad,#5b636b);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.4)}
+.tk-schiff.v{inset:0 8%}
+.tk-schiff.h.anf{left:8%;border-radius:40% 0 0 40%}.tk-schiff.h.end{right:8%;border-radius:0 40% 40% 0}
+.tk-schiff.v.anf{top:8%;border-radius:40% 40% 0 0}.tk-schiff.v.end{bottom:8%;border-radius:0 0 40% 40%}
+.tk-schiff.gewaehlt{background:linear-gradient(180deg,#ffe27a,#c99a06)}
+.tk-schiff.wrack{inset:10%;border-radius:4px;background:repeating-linear-gradient(45deg,#3a1410 0 4px,#5a1d16 4px 8px)}
+.tk-zelle.treffer{background:radial-gradient(circle,#ff8a3c,#d42a1f 55%,#3a0f0a)}
+.tk-zelle.treffer.versenkt{background:#2a0d0a}
+.tk-boom{position:relative;z-index:1;color:#fff;font-size:min(3vw,18px);text-shadow:0 0 6px #ff6b00}
+.tk-platsch{width:28%;height:28%;border-radius:50%;background:#cfe6ff;opacity:.75;box-shadow:0 0 0 3px rgba(207,230,255,.2)}
+.tk-zelle.letzt{outline:2px solid #fff;outline-offset:-2px;animation:tkLetzt 1s ease-out}
+@keyframes tkLetzt{from{transform:scale(1.35)}}
+.tk-setzen{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;width:100%;align-items:start}
+.tk-zelle.vorschau{background:radial-gradient(circle,#4cd97b,#1d6b3a)}
+.tk-zelle.vorschau.falsch{background:radial-gradient(circle,#ff6b5f,#6b1d16)}
+.tk-werft{display:grid;gap:8px}
+.tk-werft h4{color:#d8c27a}
+.tk-werft-s{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1.5px solid #333;background:#1a1a1a;color:#eee;cursor:pointer;text-align:left;font-weight:700}
+.tk-werft-s small{color:#aaa;font-weight:500}
+.tk-werft-s.on{border-color:var(--gold);background:#2b2410}
+.tk-werft-s.gesetzt{color:#9fdcb0}
+.tk-werft-bild{display:flex;gap:2px;width:92px}
+.tk-werft-bild i{width:16px;height:12px;background:linear-gradient(180deg,#9aa3ad,#5b636b);border-radius:2px}
+.tk-werft-s.on .tk-werft-bild i{background:linear-gradient(180deg,#ffe27a,#c99a06)}
+.tk-werft-knopf{display:flex;gap:8px;flex-wrap:wrap}
+.tk-k{min-height:42px;padding:8px 14px;border-radius:10px;border:1.5px solid #555;background:#1c1c1c;color:#eee;font-weight:700;cursor:pointer}
+.tk-k:hover{border-color:#fff}
+.tk-k.gold{background:linear-gradient(180deg,#ffd93b,var(--gold));color:#111;border:0;box-shadow:0 4px 0 #9a7a00}
+.tk-k.gold:disabled{background:#333;color:#888;box-shadow:none;cursor:not-allowed}
+.tk-k.gross{min-height:54px;font-size:17px;width:100%}
+/* Hangman */
+.tk-hm{display:grid;gap:16px;justify-items:center;width:100%;max-width:860px;margin:0 auto}
+.tk-hm-zahlen{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;font-size:16px;color:#ddd}
+.tk-hm-zahlen b{color:var(--gold);font-size:20px}
+.tk-leben{color:var(--red);letter-spacing:2px;font-size:20px}
+.tk-leben i{font-style:normal;color:#444}
+.tk-hm-mitte{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;width:100%}
+.tk-galgen{width:190px;height:auto;filter:drop-shadow(0 0 14px rgba(242,194,0,.2))}
+.tk-galgen g{stroke:#333;stroke-width:6;stroke-linecap:round;fill:none;transition:stroke .3s}
+.tk-galgen g.an{stroke:#f2c200}
+.tk-galgen.aus g.an{stroke:#e0453a}
+.tk-hm-wort-box{display:grid;gap:12px;justify-items:center;text-align:center}
+.tk-hm-de{font-size:22px;color:#e9e3cc;font-weight:700}
+.tk-hm-wort{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:flex-end}
+.tk-hm-art{font-size:22px;color:#aaa;margin-right:6px;align-self:center}
+.tk-hm-luecke{display:grid;place-items:end center;width:38px;height:50px;border-bottom:4px solid #777;font:800 32px/1 "Archivo",sans-serif;color:#fff;text-transform:none}
+.tk-hm-luecke.auf{border-color:var(--gold);animation:tkAuf .3s ease-out}
+.tk-hm-luecke.leer{border:0;width:18px}
+.tk-hm-luecke.zeichen{border:0;width:16px;color:#aaa}
+.tk-hm-wort.geloest .tk-hm-luecke{color:#6ff09a;border-color:#4cd97b}
+.tk-hm-wort.verloren .tk-hm-luecke:not(.auf){color:#ff7b70}
+@keyframes tkAuf{from{transform:translateY(-10px);opacity:0}}
+.tk-hm-meldung{font-weight:800;font-size:18px;color:var(--gold)}
+.tk-tasten{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px;width:100%}
+.tk-tasten button{min-height:48px;border-radius:10px;border:1.5px solid #444;background:linear-gradient(180deg,#262626,#1a1a1a);color:#fff;font:800 18px/1 "Archivo",sans-serif;cursor:pointer;box-shadow:0 3px 0 #000}
+.tk-tasten button:hover:not(:disabled){border-color:var(--gold);color:var(--gold)}
+.tk-tasten button:disabled{cursor:default;box-shadow:none;opacity:.35}
+.tk-tasten button.richtig{opacity:1;background:#13261a;border-color:#4cd97b;color:#6ff09a}
+.tk-tasten button.falsch{opacity:.5;background:#2a1311;border-color:#6b1d16;color:#ff7b70;text-decoration:line-through}
+/* Lehrperson */
+.tk-start-form{grid-template-columns:minmax(0,.7fr) minmax(0,.7fr) auto}
+.tk-tabs.gross button{font-size:14px;font-weight:700;background:var(--paper);color:var(--ink);border-color:var(--line);padding:6px 12px}
+.tk-tabs.gross button.on{border-color:var(--gold-ink);background:light-dark(#fff6cc,#2b2410)}
+.tk-lp-rang .tk-rang{color:var(--ink)}
+.tk-lp-rang .tk-rang th{color:var(--muted);border-color:var(--line)}
+.tk-lp-rang .tk-rang td{border-color:var(--line)}
+.tk-lp-spiele{display:grid;gap:8px}
+.tk-lp-spiele ul{margin:8px 0 4px;padding-left:22px;display:grid;gap:4px}
+@media (max-width:860px){
+  .tk-wahl{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tk-schiffe,.tk-setzen{grid-template-columns:1fr}
+  .tk-hm-mitte{grid-template-columns:1fr;justify-items:center}
+  .tk-galgen{width:140px}
+  .tk-tasten{grid-template-columns:repeat(9,minmax(0,1fr))}
+  .tk-start-form{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .tk-wahl{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tk-tasten{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .tk-hm-luecke{width:26px;height:40px;font-size:24px}
+  .tk-ende-kopf,.tk-ende .cb-titel{text-align:center}
+  .tk-pille{right:10px;bottom:10px;font-size:14px}
+}
+@media print{.tk-pille{display:none!important}}
+/* Eigene Spielsymbole (Kriegsschiff, Galgen) */
+.tk-ico{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.2em;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.tk-wahl-bild .tk-ico{width:46px;height:46px}
+.tk-spiele-info i .tk-ico{width:38px;height:38px}
+.tk-intro-bild .tk-ico{width:1em;height:1em;vertical-align:0}
+.cb-pokal.tk-ico-gross .tk-ico{width:110px;height:110px}
+.tk-tabs button .tk-ico{width:22px;height:22px}

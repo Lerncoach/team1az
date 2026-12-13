@@ -109,7 +109,7 @@ function demoApi() {
       session: null
     };
   }
-  const fehlend = () => { db.assignments ||= []; db.reflexRunden ||= []; db.reflexionen ||= []; db.klassenEinst ||= {}; db.eigene ||= []; db.combat ||= { sessions: [], duels: [], events: [], presence: {} };
+  const fehlend = () => { db.assignments ||= []; db.reflexRunden ||= []; db.reflexionen ||= []; db.klassenEinst ||= {}; db.eigene ||= []; db.combat ||= { sessions: [], duels: [], events: [], presence: {} }; db.taktik ||= { sessions: [], spiele: [], geheim: {}, presence: {}, saison: {} };
     /* Teams: ältere Demo-Daten gehören zu AZ, Team CZ wird ergänzt */
     db.users.forEach(u => { u.team ||= 'az'; }); [db.assignments, db.reflexRunden, db.eigene].forEach(l => l.forEach(x => { x.team ||= 'az'; }));
     db.users.forEach(u => { if (u.team === 'az' && u.role === 'student' && !u.username.startsWith('az-')) u.username = 'az-' + u.username; });
@@ -132,6 +132,113 @@ function demoApi() {
   const team = () => me()?.team || 'az', imTeam = x => (x.team || 'az') === team();
   const teamIds = () => new Set(db.users.filter(imTeam).map(u => u.id)), vonTeam = l => { const ids = teamIds(); return l.filter(r => ids.has(r.user_id)); };
   const nurLehrer = () => { if (me()?.role !== 'teacher') throw new Error('Keine Berechtigung.'); };
+  /* ---- Taktikraum im Demo-Betrieb (gleiche Regeln wie supabase/9-update-taktikraum.sql) ---- */
+  function trDemo() {
+    const T = () => db.taktik, iso = t => new Date(t).toISOString(), jetzt = () => Date.now(), kopie = x => JSON.parse(JSON.stringify(x));
+    const sitzung = sid => { const s = T().sessions.find(x => x.id === sid), u = me(); if (!s || !u || s.team !== team() || (u.role !== 'teacher' && s.class_name !== u.class_name)) throw new Error('Kein Zugriff auf diesen Taktikraum.'); return s; };
+    const saisonVon = (t, kl) => T().saison[t + ':' + kl] || 1;
+    const sperreBis = uid => { const l = T().spiele.filter(g => g.verlierer === uid && ['aufgabe', 'inaktiv'].includes(g.ergebnis) && jetzt() - new Date(g.ended_at) < 180e3); return l.length ? iso(Math.max(...l.map(g => new Date(g.ended_at).getTime())) + 180e3) : null; };
+    const partie = pid => { const g = T().spiele.find(x => x.id === pid); if (!g) throw new Error('Diese Partie gibt es nicht.'); sitzung(g.session_id); if (!g.players.includes(sess())) throw new Error('Du spielst in dieser Partie nicht mit.'); return g; };
+    const anderer = g => g.players.find(p => p !== sess());
+    const beenden = (g, x) => Object.assign(g, { status: 'fertig', ended_at: iso(jetzt()), ...x });
+    const aktivSetzen = g => { g.aktiv = { ...g.aktiv, [sess()]: iso(jetzt()) }; };
+    const kurz = g => { const { zuege, aktiv, bereit, remis, ...r } = g; return { ...r, n: zuege.length }; };
+    return {
+      async trStarten(kl, min) { frisch(); nurLehrer(); const t = jetzt();
+        T().sessions.forEach(s => { if (s.team === team() && s.class_name === kl && new Date(s.ends_at) > t) s.ends_at = iso(t); });
+        const s = { id: 'ts' + t, team: team(), class_name: kl, started_at: iso(t), ends_at: iso(t + Math.min(30, Math.max(5, min)) * 60e3), created_by: sess() };
+        T().sessions.push(s); save(); return kopie(s); },
+      async trBeenden(sid) { frisch(); nurLehrer(); const s = sitzung(sid); if (new Date(s.ends_at) > jetzt()) s.ends_at = iso(jetzt()); save(); },
+      async trSessions() { frisch(); nurLehrer(); return kopie(T().sessions.filter(imTeam).sort((a, b) => b.started_at.localeCompare(a.started_at))); },
+      async trAktiv() { frisch(); const u = me(); if (!u || u.role !== 'student') return null;
+        const s = T().sessions.filter(x => x.team === u.team && x.class_name === u.class_name && new Date(x.ends_at) > jetzt() - 10 * 60e3).sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
+        return s ? kopie(s) : null; },
+      async trLage(sid) { frisch(); const s = sitzung(sid), t = jetzt(), u = me();
+        if (u.role === 'student' && t < new Date(s.ends_at).getTime() + 10 * 60e3) T().presence[sid + '|' + u.id] = iso(t);
+        T().spiele.filter(g => g.session_id === sid && g.status === 'offen' && (t - new Date(g.created_at) > 45e3 || t > new Date(s.ends_at))).forEach(g => Object.assign(g, { status: 'zurueck', decided_at: iso(t) }));
+        T().spiele.filter(g => g.session_id === sid && g.status === 'laeuft' && t > new Date(s.ends_at).getTime() + 180e3).forEach(g => beenden(g, { ergebnis: 'abgebrochen' }));
+        save();
+        const pres = {}; for (const [k, v] of Object.entries(T().presence)) { const [a, b] = k.split('|'); if (a === sid) pres[b] = v; }
+        return kopie({ now: iso(t), session: s, sperre: sperreBis(u.id), spiele: T().spiele.filter(g => g.session_id === sid).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(kurz), presence: pres }); },
+      async trRangliste(kl, nr) { frisch(); const u = me(), k = u.role === 'teacher' ? kl : u.class_name, aktuell = saisonVon(u.team, k), sa = nr || aktuell;
+        return kopie({ saison: sa, aktuell, partien: T().spiele.filter(g => g.team === u.team && g.class_name === k && (g.saison || 1) === sa && g.status === 'fertig' && g.ergebnis !== 'abgebrochen').sort((a, b) => a.ended_at.localeCompare(b.ended_at)).map(g => ({ id: g.id, spiel: g.spiel, players: g.players, winner: g.winner, ergebnis: g.ergebnis, ended_at: g.ended_at, info: g.info })) }); },
+      async trSaisonNeu(kl) { frisch(); nurLehrer(); const k = team() + ':' + kl; T().saison[k] = saisonVon(team(), kl) + 1; save(); return T().saison[k]; },
+      async trEinladen(sid, gegner, sp) { frisch(); const s = sitzung(sid), u = me(), t = jetzt();
+        if (u.role !== 'student') throw new Error('Nur Schülerinnen und Schüler können herausfordern.');
+        if (t >= new Date(s.ends_at)) throw new Error('Der Taktikraum ist geschlossen.');
+        if (!['vier', 'muehle', 'schach', 'schiffe'].includes(sp)) throw new Error('Unbekanntes Spiel.');
+        if (gegner === u.id || !db.users.some(x => x.id === gegner && x.role === 'student' && x.team === u.team && x.class_name === u.class_name)) throw new Error('Nur Personen aus deiner Klasse.');
+        if (sperreBis(u.id)) throw new Error('Du bist noch gesperrt, weil du ein Spiel verlassen hast.');
+        const G = T().spiele.filter(g => g.session_id === sid);
+        if (G.some(g => g.created_by === u.id && g.status === 'abgelehnt' && t - new Date(g.decided_at) < 5000)) throw new Error('Kurz warten: Nach einer Absage kannst du erst nach 5 Sekunden wieder herausfordern.');
+        if (G.some(g => g.status === 'laeuft' && g.players.some(p => p === u.id || p === gegner))) throw new Error('Diese Person spielt gerade.');
+        G.filter(g => g.created_by === u.id && g.status === 'offen').forEach(g => Object.assign(g, { status: 'zurueck', decided_at: iso(t) }));
+        const g = { id: 'tg' + t + Math.random().toString(36).slice(2, 6), session_id: sid, team: s.team, class_name: s.class_name, saison: saisonVon(s.team, s.class_name), spiel: sp, created_by: u.id, players: [u.id, gegner], accepted: [u.id], status: 'offen', declined_by: null, created_at: iso(t), decided_at: null, started_at: null, ended_at: null, zuege: [], am_zug: 0, letzte_aktion: null, aktiv: {}, bereit: [false, false], remis: null, winner: null, verlierer: null, ergebnis: null, info: null };
+        T().spiele.push(g); save(); return kopie(g); },
+      async trAntwort(pid, ja) { frisch(); const g = T().spiele.find(x => x.id === pid); if (!g) throw new Error('Diese Herausforderung gibt es nicht mehr.');
+        const s = sitzung(g.session_id), u = me(), t = jetzt();
+        if (!g.players.includes(u.id) || g.created_by === u.id) throw new Error('Diese Herausforderung gilt nicht dir.');
+        if (g.status !== 'offen') throw new Error('Diese Herausforderung ist nicht mehr offen.');
+        if (!ja) { Object.assign(g, { status: 'abgelehnt', declined_by: u.id, decided_at: iso(t) }); save(); return kopie(g); }
+        if (t >= new Date(s.ends_at)) throw new Error('Der Taktikraum ist geschlossen.');
+        if (sperreBis(u.id)) throw new Error('Du bist noch gesperrt, weil du ein Spiel verlassen hast.');
+        const G = T().spiele.filter(x => x.session_id === g.session_id);
+        if (G.some(x => x.status === 'laeuft' && x.players.includes(u.id))) throw new Error('Du spielst schon.');
+        G.filter(x => x.created_by === u.id && x.status === 'offen').forEach(x => Object.assign(x, { status: 'zurueck', decided_at: iso(t) }));
+        Object.assign(g, { status: 'laeuft', accepted: [...g.players], started_at: iso(t), decided_at: iso(t), letzte_aktion: iso(t), am_zug: 0, players: Math.random() < 0.5 ? g.players : [g.players[1], g.players[0]] });
+        G.filter(x => x !== g && x.status === 'offen' && x.players.some(p => g.players.includes(p))).forEach(x => Object.assign(x, { status: 'zurueck', decided_at: iso(t) }));
+        save(); return kopie(g); },
+      async trZurueck(pid) { frisch(); const g = T().spiele.find(x => x.id === pid); if (g && g.created_by === sess() && g.status === 'offen') Object.assign(g, { status: 'zurueck', decided_at: iso(jetzt()) }); save(); },
+      async trSpiel(pid, aktiv) { frisch(); const g = T().spiele.find(x => x.id === pid); if (!g) throw new Error('Diese Partie gibt es nicht.');
+        const s = sitzung(g.session_id), u = me(); if (u.role !== 'teacher' && !g.players.includes(u.id)) throw new Error('Kein Zugriff auf diese Partie.');
+        if (aktiv && g.status === 'laeuft' && g.players.includes(u.id)) aktivSetzen(g);
+        if (u.role === 'student') T().presence[g.session_id + '|' + u.id] = iso(jetzt());
+        save(); return kopie({ now: iso(jetzt()), session: s, spiel: g, flotte: T().geheim[pid + '|' + u.id] || null }); },
+      async trZug(pid, nr, zug, ende) { frisch(); const g = partie(pid), ich = sess();
+        if (g.status !== 'laeuft') throw new Error('Die Partie ist schon vorbei.');
+        if (!['vier', 'muehle', 'schach'].includes(g.spiel)) throw new Error('Falsches Spiel.');
+        if (g.players[g.am_zug] !== ich) throw new Error('Du bist nicht am Zug.');
+        if (g.zuege.length !== nr) throw new Error('Der Zug kam doppelt an.');
+        g.zuege.push(zug); g.am_zug = 1 - g.am_zug; g.letzte_aktion = iso(jetzt()); g.remis = null; aktivSetzen(g);
+        if (ende === 'sieg') beenden(g, { ergebnis: 'sieg', winner: ich, verlierer: anderer(g) });
+        if (ende === 'remis') beenden(g, { ergebnis: 'remis' });
+        save(); return kopie(g); },
+      async trFlotte(pid, flotte) { frisch(); const g = partie(pid), ich = sess(), idx = g.players.indexOf(ich);
+        if (g.status !== 'laeuft' || g.spiel !== 'schiffe') throw new Error('Hier kann man keine Schiffe aufstellen.');
+        if (g.bereit[idx]) throw new Error('Deine Flotte steht schon.');
+        const L = [5, 4, 3, 3, 2], alle = new Set();
+        if (!Array.isArray(flotte) || flotte.length !== 5) throw new Error('Die Flotte braucht 5 Schiffe.');
+        flotte.forEach(([x, y, len, h], i) => { if (len !== L[i]) throw new Error('Falsche Schiffslänge.'); for (let k = 0; k < len; k++) { const zx = h ? x + k : x, zy = h ? y : y + k; if (zx < 0 || zy < 0 || zx > 9 || zy > 9) throw new Error('Ein Schiff liegt ausserhalb des Meers.'); if (alle.has(zx + ',' + zy)) throw new Error('Schiffe dürfen sich nicht überlappen.'); alle.add(zx + ',' + zy); } });
+        T().geheim[pid + '|' + ich] = flotte; g.bereit[idx] = true; g.letzte_aktion = iso(jetzt()); aktivSetzen(g); save(); return kopie(g); },
+      async trSchuss(pid, x, y) { frisch(); const g = partie(pid), ich = sess();
+        if (g.status !== 'laeuft' || g.spiel !== 'schiffe') throw new Error('Die Partie läuft nicht.');
+        if (!g.bereit[0] || !g.bereit[1]) throw new Error('Es stehen noch nicht alle Schiffe.');
+        if (g.players[g.am_zug] !== ich) throw new Error('Du bist nicht am Zug.');
+        const idx = g.am_zug, geg = g.players[1 - idx];
+        if (g.zuege.some(z => z.p === idx && z.x === x && z.y === y)) throw new Error('Dorthin hast du schon geschossen.');
+        const meine = new Set(g.zuege.filter(z => z.p === idx && z.t).map(z => z.x + ',' + z.y)); meine.add(x + ',' + y);
+        let t = false, v = null;
+        for (const [sx, sy, len, h] of T().geheim[pid + '|' + geg] || []) { const z = Array.from({ length: len }, (_, k) => h ? [sx + k, sy] : [sx, sy + k]); if (z.some(([a, b]) => a === x && b === y)) { t = true; if (z.every(([a, b]) => meine.has(a + ',' + b))) v = z; } }
+        g.zuege.push(v ? { p: idx, x, y, t, v } : { p: idx, x, y, t }); if (!t) g.am_zug = 1 - g.am_zug; g.letzte_aktion = iso(jetzt()); aktivSetzen(g);
+        if (g.zuege.filter(z => z.p === idx && z.v).length >= 5) beenden(g, { ergebnis: 'sieg', winner: ich, verlierer: geg });
+        save(); return kopie(g); },
+      async trAufgeben(pid, grund) { frisch(); const g = partie(pid); if (g.status === 'laeuft') beenden(g, { ergebnis: grund === 'inaktiv' ? 'inaktiv' : 'aufgabe', winner: anderer(g), verlierer: sess() }); save(); return kopie(g); },
+      async trInaktiv(pid) { frisch(); const g = partie(pid); if (g.status !== 'laeuft') return kopie(g);
+        const andere = anderer(g), oi = g.players.indexOf(andere);
+        const muss = g.spiel === 'schiffe' && !g.bereit[oi] ? true : g.spiel === 'schiffe' && !g.bereit[1 - oi] ? false : g.am_zug === oi;
+        const zuletzt = Math.max(...[g.letzte_aktion, g.started_at, g.aktiv[andere]].filter(Boolean).map(x => new Date(x).getTime()));
+        if (!muss || jetzt() - zuletzt < 45e3) throw new Error('Der Gegner ist noch nicht lange genug untätig.');
+        beenden(g, { ergebnis: 'inaktiv', winner: sess(), verlierer: andere }); save(); return kopie(g); },
+      async trRemis(pid, aktion) { frisch(); const g = partie(pid);
+        if (g.status !== 'laeuft' || !['schach', 'muehle'].includes(g.spiel)) throw new Error('Hier gibt es kein Unentschieden.');
+        if (aktion === 'anbieten') g.remis = sess(); else if (aktion === 'annehmen' && g.remis && g.remis !== sess()) beenden(g, { ergebnis: 'remis', remis: null }); else if (aktion === 'ablehnen') g.remis = null;
+        save(); return kopie(g); },
+      async trHangman(sid, sprache, unit, woerter, grund) { frisch(); const s = sitzung(sid), u = me(), t = iso(jetzt());
+        if (u.role !== 'student') throw new Error('Nur Schülerinnen und Schüler.');
+        const g = { id: 'th' + jetzt() + Math.random().toString(36).slice(2, 6), session_id: sid, team: s.team, class_name: s.class_name, saison: saisonVon(s.team, s.class_name), spiel: 'hangman', created_by: u.id, players: [u.id], accepted: [u.id], status: 'fertig', created_at: t, started_at: t, decided_at: t, ended_at: t, zuege: [], am_zug: 0, aktiv: {}, bereit: [false, false], ergebnis: grund, winner: null, verlierer: ['aufgabe', 'inaktiv'].includes(grund) ? u.id : null, info: { sprache, unit, woerter: Math.max(0, Math.min(500, woerter | 0)) } };
+        T().spiele.push(g); save(); return kopie(g); }
+    };
+  }
   /* ---- Combat im Demo-Betrieb ---- */
   function cbDemo() {
     const C = () => db.combat, iso = t => new Date(t).toISOString(), jetzt = () => Date.now();
@@ -261,6 +368,7 @@ function demoApi() {
     async eigeneLoeschen(id) { frisch(); nurLehrer(); db.eigene = db.eigene.filter(x => !(x.id === id && imTeam(x))); save(); },
     /* Combat-Mode (gleiche Regeln wie supabase/8-update-combat.sql) */
     ...cbDemo(),
+    ...trDemo(),
     async setFeedback(id, text) { frisch(); nurLehrer(); const r = db.progress.find(x => x.id === id); if (!r) throw new Error('Ergebnis nicht gefunden.'); r.feedback = text || null; r.feedback_at = text ? new Date().toISOString() : null; save(); }
   };
 }
@@ -276,6 +384,7 @@ function loadScript(src) {
 }
 const REFLEX_DAUER = 3 * 3600e3;   /* eine Reflexion bleibt höchstens 3 Stunden offen */
 const UPD4 = t => `${t} Ist das Datenbank-Update (supabase/4-update-training-reflexion.sql) ausgeführt?`;
+const UPD9 = t => `${t} Ist das Datenbank-Update (supabase/9-update-taktikraum.sql) ausgeführt?`;
 const UPD8 = t => `${t} Ist das Datenbank-Update (supabase/8-update-combat.sql) ausgeführt?`;
 const FEHLT = e => /does not exist|relation|schema cache|Could not find/i.test(e?.message || '');
 async function supabaseApi() {
@@ -383,6 +492,38 @@ async function supabaseApi() {
     async sperreAufheben(ids) { const { error } = await sb.from('profiles').update({ gesperrt_bis: null }).in('id', ids); fail(error, UPD4('Die Sperre konnte nicht aufgehoben werden.')); },
     async klassenEinstellungen(kl) { let q = sb.from('class_settings').select('*').eq('class_name', kl); if (me?.team) q = q.eq('team', me.team); const { data, error } = await q.maybeSingle(); if (error) return { hidden: [] }; return { hidden: [], ...(data || {}) }; },
     async setKlassenEinstellungen(kl, d) { const { error } = await sb.from('class_settings').upsert({ team: me?.team || 'az', class_name: kl, ...d, updated_at: new Date().toISOString() }, { onConflict: 'team,class_name' }); fail(error, 'Die Einstellung konnte nicht gespeichert werden. Ist das Datenbank-Update (supabase/7-update-teams.sql) ausgeführt?'); },
+    /* Taktikraum (supabase/9-update-taktikraum.sql) */
+    async trStarten(kl, min) {
+      const t = new Date().toISOString();
+      await sb.from('tr_sessions').update({ ends_at: t }).eq('class_name', kl).gt('ends_at', t);
+      const { data, error } = await sb.from('tr_sessions').insert({ class_name: kl }).select().single();
+      fail(error, UPD9('Der Taktikraum konnte nicht geöffnet werden.'));
+      const ende = new Date(new Date(data.started_at).getTime() + Math.min(30, Math.max(5, min)) * 60e3).toISOString();
+      const r = await sb.from('tr_sessions').update({ ends_at: ende }).eq('id', data.id); fail(r.error); data.ends_at = ende;
+      return data;
+    },
+    async trBeenden(sid) { const { data } = await sb.rpc('tr_lage', { sid }); const jetzt = data?.now || new Date().toISOString(); const { error } = await sb.from('tr_sessions').update({ ends_at: jetzt }).eq('id', sid).gt('ends_at', jetzt); fail(error); },
+    async trSessions() { const { data, error } = await sb.from('tr_sessions').select('*').order('started_at', { ascending: false }).limit(50); if (error && FEHLT(error)) return null; fail(error); return data; },
+    async trAktiv() {
+      if (!me?.class_name) return null;
+      const { data, error } = await sb.from('tr_sessions').select('*').eq('class_name', me.class_name).gt('ends_at', new Date(Date.now() - 10 * 60e3).toISOString()).order('started_at', { ascending: false }).limit(1);
+      if (error) { if (!FEHLT(error)) console.warn(error); return null; }
+      return data[0] || null;
+    },
+    async trLage(sid) { const { data, error } = await sb.rpc('tr_lage', { sid }); fail(error); return data; },
+    async trRangliste(kl, nr) { const { data, error } = await sb.rpc('tr_rangliste', { kl: kl || null, nr: nr || null }); fail(error); return data; },
+    async trSaisonNeu(kl) { const { data, error } = await sb.rpc('tr_saison_neu', { kl }); fail(error); return data; },
+    async trEinladen(sid, gegner, sp) { const { data, error } = await sb.rpc('tr_einladen', { sid, gegner, sp }); fail(error); return data; },
+    async trAntwort(pid, ja) { const { data, error } = await sb.rpc('tr_antwort', { pid, ja }); fail(error); return data; },
+    async trZurueck(pid) { const { error } = await sb.rpc('tr_zurueckziehen', { pid }); fail(error); },
+    async trSpiel(pid, aktiv) { const { data, error } = await sb.rpc('tr_spiel', { pid, aktiv_jetzt: !!aktiv }); fail(error); return data; },
+    async trZug(pid, nr, zug, ende) { const { data, error } = await sb.rpc('tr_zug', { pid, nr, zug, ende: ende || null }); fail(error); return data; },
+    async trFlotte(pid, flotte) { const { data, error } = await sb.rpc('tr_flotte', { pid, flotte }); fail(error); return data; },
+    async trSchuss(pid, x, y) { const { data, error } = await sb.rpc('tr_schuss', { pid, sx: x, sy: y }); fail(error); return data; },
+    async trAufgeben(pid, grund) { const { data, error } = await sb.rpc('tr_aufgeben', { pid, grund: grund || 'aufgabe' }); fail(error); return data; },
+    async trInaktiv(pid) { const { data, error } = await sb.rpc('tr_inaktiv', { pid }); fail(error); return data; },
+    async trRemis(pid, aktion) { const { data, error } = await sb.rpc('tr_remis', { pid, aktion }); fail(error); return data; },
+    async trHangman(sid, sprache, unit, woerter, grund) { const { data, error } = await sb.rpc('tr_hangman', { sid, sprache, unit, woerter, grund }); fail(error); return data; },
     /* Combat-Mode (supabase/8-update-combat.sql) */
     async combatStarten(kl, kompetenz, min = 15) {
       const t = new Date().toISOString();
@@ -444,11 +585,11 @@ function renderNav() {
   marke();
   if (!user) { nav.innerHTML = ''; return; }
   const links = user.role === 'teacher'
-    ? [['lehrer', 'Übersicht'], ['korrektur', 'Korrigieren'], ['combat', '⚔️ Combat'], ['inhalte', 'Inhalte'], ['verwalten', 'Schüler verwalten'], ['editor', 'Editor']]
+    ? [['lehrer', 'Übersicht'], ['korrektur', 'Korrigieren'], ['combat', '⚔️ Combat'], ['taktik', '♟️ Taktikraum'], ['inhalte', 'Inhalte'], ['verwalten', 'Schüler verwalten'], ['editor', 'Editor']]
     : [['start', 'Meine Fächer']];
   nav.innerHTML = links.map(([k, t]) => `<a href="#${k}" class="${h === k || (k === 'editor' && h.startsWith('editor-')) ? 'on' : ''}${k === 'editor' ? ' nav-editor' : ''}">${k === 'editor' ? '✎ ' : ''}${t}</a>`).join('')
     + `<span class="who">${esc(user.display_name || user.username)}</span><button type="button" id="logout">Abmelden</button>`;
-  $('#logout').onclick = async () => { await api.signOut(); user = null; clearInterval(reflexTimer); clearInterval(cbTimer); location.hash = 'login'; location.reload(); };
+  $('#logout').onclick = async () => { await api.signOut(); user = null; clearInterval(reflexTimer); clearInterval(cbTimer); clearInterval(trTimer); location.hash = 'login'; location.reload(); };
   $('.logo').href = user.role === 'teacher' ? '#lehrer' : '#start';
 }
 
@@ -481,6 +622,7 @@ async function route() {
       if (h.startsWith('raum-')) return await viewRaum(h.slice(5));
       if (h === 'korrektur') return await viewKorrektur();
       if (h === 'combat') return await viewCombat();
+      if (h === 'taktik') return await viewTaktik();
       if (h === 'editor') return await window.ZoPAmPEditor.liste(edCtx());
       if (h.startsWith('editor-')) return await window.ZoPAmPEditor.bearbeiten(edCtx(), h.slice(7));
       if (h === 'orden') return await viewOrden();
@@ -2065,7 +2207,7 @@ function zugangsliste(neu, fehler) {
   }
 }
 
-async function nachAnmeldung() { await eigeneLaden(); await sichtbarkeitAnwenden(); reflexionBeobachten(); combatBeobachten(); }
+async function nachAnmeldung() { await eigeneLaden(); await sichtbarkeitAnwenden(); reflexionBeobachten(); combatBeobachten(); taktikBeobachten(); }
 
 /* ====================================================================
    Combat-Mode
@@ -2555,6 +2697,551 @@ function cbLivePanel(l, students, namen) {
 }
 function cbLiveBinden(sec, l) {
   sec.querySelector('[data-ende]')?.addEventListener('click', () => dialog('<h2>Combat beenden?</h2><p>Laufende Duelle spielen nur noch die aktuelle Frage fertig. Danach sehen alle die Rangliste.</p>', async () => { await api.combatBeenden(l.session.id); toast('Combat beendet'); }));
+}
+
+/* ====================================================================
+   Taktikraum
+   Die Lehrperson öffnet den Raum für eine Klasse (5–30 Minuten). Die Kinder wählen ein Spiel
+   (4 gewinnt, Mühle, Schach, Schiffe versenken) und fordern jemanden heraus – oder spielen Hangman allein.
+   Inaktiv: nach 30 s Warnung, nach weiteren 15 s raus. Wer aufgibt oder rausfliegt: 3 Minuten Sperre.
+   Dauer-Rangliste pro Klasse und Spiel (Elo); Kinder sehen die Top 5 und den eigenen Platz.
+   ==================================================================== */
+const TK = () => window.ZOPAMP_TAKTIK;
+const TR_INAKTIV = 30000, TR_WARNUNG = 15000, TR_SPERRE = 180000, TR_NACHSPIEL = 180000;
+const TR_HM_UNITS = { en: ['u3', 'u4', 'u5', 'u6', 'u7'], fr: ['u2', 'u3', 'u4', 'u5', 'u6'] };
+const trSpielName = id => id === 'hangman' ? 'Hangman' : TK()?.spiele[id]?.name || id;
+const trSpielIcon = id => id === 'hangman' ? TK().hangman.icon : TK()?.spiele[id]?.icon || '🎲';
+const TR_TABS = [['vier'], ['muehle'], ['schach'], ['schiffe'], ['hangman', 'en'], ['hangman', 'fr']];
+const trTabName = ([sp, l]) => sp === 'hangman' ? `Hangman ${l === 'en' ? 'English' : 'Français'}` : trSpielName(sp);
+/* Ranglisten aus den Partien der Saison */
+function trRanglisten(partien) {
+  const out = {};
+  for (const sp of ['vier', 'muehle', 'schach', 'schiffe']) out[sp] = TK().elo(partien.filter(p => p.spiel === sp && p.players.length === 2 && ['sieg', 'remis', 'aufgabe', 'inaktiv'].includes(p.ergebnis)));
+  for (const l of ['en', 'fr']) {
+    const best = {};
+    for (const p of partien.filter(p => p.spiel === 'hangman' && p.info?.sprache === l)) { const id = p.players[0], x = (best[id] ||= { id, rekord: 0, runden: 0, woerter: 0 }); x.rekord = Math.max(x.rekord, p.info.woerter || 0); x.runden++; x.woerter += p.info.woerter || 0; }
+    out['hangman-' + l] = Object.values(best).sort((a, b) => b.rekord - a.rekord || b.woerter - a.woerter);
+  }
+  return out;
+}
+function trRangTabelle(tab, liste, namen, ich, alle) {
+  const hm = tab[0] === 'hangman';
+  if (!liste.length) return '<p class="small tk-leer">Noch keine Partien in dieser Saison.</p>';
+  let zeilen = liste.map((x, i) => ({ ...x, platz: i + 1 }));
+  if (!alle) { const meine = zeilen.find(x => x.id === ich); zeilen = zeilen.slice(0, 5); if (meine && meine.platz > 5) zeilen.push({ trenner: true }, meine); }
+  return `<table class="tk-rang"><thead><tr><th>#</th><th>Name</th>${hm ? '<th>Rekord</th><th>Runden</th><th>Wörter total</th>' : '<th>Elo</th><th>Partien</th><th title="Siege – Unentschieden – Niederlagen">S–U–N</th>'}</tr></thead><tbody>${zeilen.map(x => x.trenner ? '<tr class="trenner"><td colspan="5">…</td></tr>' :
+    `<tr class="${x.id === ich ? 'ich' : ''}"><td>${x.platz <= 3 ? ['🥇', '🥈', '🥉'][x.platz - 1] : x.platz}</td><td><b>${esc(namen(x.id))}</b></td>${hm ? `<td><b>${x.rekord}</b></td><td>${x.runden}</td><td>${x.woerter}</td>` : `<td><b>${x.elo}</b></td><td>${x.partien}</td><td>${x.s}–${x.u}–${x.n}</td>`}</tr>`).join('')}</tbody></table>`;
+}
+
+/* ---------- Kinder ---------- */
+let trTimer = null, tr = null;
+function taktikBeobachten() {
+  clearInterval(trTimer);
+  if (user?.role !== 'student' || !TK()) return;
+  trTimer = setInterval(trPruefen, 8000);
+  setTimeout(trPruefen, 900);
+}
+const trPruefen = cbEinzeln(async () => {
+  if (!user || user.role !== 'student' || document.hidden) return;
+  if (tr) return;
+  try {
+    const s = await api.trAktiv();
+    if (!s || tr || cb || reflexOffen) return;
+    if (Date.now() > new Date(s.ends_at).getTime() + TR_NACHSPIEL + 60000) return;
+    await trOeffnen(s, store.get('zopamp-tr-min', []).includes(s.id));
+  } catch (e) { console.warn(e); }
+});
+const trJetzt = () => Date.now() + (tr?.off || 0);
+const trName = id => { if (id === user?.id) return 'Du'; const k = tr?.klasse.find(x => x.id === id); return k ? (k.display_name || ohneKlasse(k.username)) : '?'; };
+const trNameVoll = id => { const k = tr?.klasse.find(x => x.id === id); return k ? (k.display_name || ohneKlasse(k.username)) : (id === user?.id ? (user.display_name || user.username) : '?'); };
+async function trOeffnen(s, minimiert) {
+  const box = document.createElement('div');
+  box.className = 'cb-overlay tk-overlay';
+  box.innerHTML = '<div class="cb-buehne tk-buehne" role="dialog" aria-modal="true" aria-label="Taktikraum"></div>';
+  const pille = document.createElement('button');
+  pille.type = 'button'; pille.className = 'tk-pille hidden';
+  document.body.append(box, pille);
+  tr = { s, box, el: box.firstChild, pille, off: 0, klasse: [], lage: null, spiel: store.get('zopamp-tr-spiel', 'vier'), gegner: null, hm: { sprache: store.get('zopamp-tr-hm-sprache', 'en'), unit: store.get('zopamp-tr-hm-unit', '') },
+    cooldownBis: 0, gesehen: new Set(), ansicht: '', meldung: '', partie: null, fertige: new Set(), rang: null, rangTab: store.get('zopamp-tr-rangtab', 0), zuletztAktiv: Date.now() };
+  pille.onclick = () => trMaximieren();
+  ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'].forEach(ev => box.addEventListener(ev, () => { tr && (tr.zuletztAktiv = Date.now()); }, { passive: true }));
+  try { tr.klasse = await api.combatKlasse(); } catch (e) { console.warn(e); }
+  try { await trLageHolen(); } catch (e) { trSchliessen(); return; }
+  (tr.lage.spiele || []).forEach(g => tr.gesehen.add(g.id + g.status));
+  trRangHolen();
+  if (minimiert) trMinimieren(true); else { document.body.classList.add('cb-offen'); trZeige('intro'); }
+  tr.poll = setInterval(trTick, 3000);
+  tr.uhr = setInterval(trUhr, 500);
+}
+function trSchliessen() {
+  if (!tr) return;
+  clearInterval(tr.poll); clearInterval(tr.uhr); clearInterval(tr.ppoll); clearInterval(tr.ptick); clearInterval(tr.hmTick);
+  tr.box.remove(); tr.pille.remove(); document.body.classList.remove('cb-offen'); tr = null;
+}
+function trMinimieren(still) {
+  if (!tr) return;
+  if (!still) store.set('zopamp-tr-min', [...store.get('zopamp-tr-min', []).slice(-20), tr.s.id]);
+  tr.box.classList.add('hidden'); document.body.classList.remove('cb-offen'); tr.min = true; trPille();
+}
+function trMaximieren() { if (!tr) return; tr.min = false; tr.box.classList.remove('hidden'); tr.pille.classList.add('hidden'); document.body.classList.add('cb-offen'); store.set('zopamp-tr-min', store.get('zopamp-tr-min', []).filter(x => x !== tr.s.id)); trZeige(tr.ansicht && tr.ansicht !== 'intro' ? tr.ansicht : 'lobby'); }
+function trPille() {
+  if (!tr || !tr.min) return;
+  const rest = new Date(tr.s.ends_at) - trJetzt(), anfrage = (tr.lage?.spiele || []).some(g => g.status === 'offen' && g.players.includes(user.id) && g.created_by !== user.id);
+  tr.pille.classList.remove('hidden'); tr.pille.classList.toggle('ruf', anfrage);
+  tr.pille.innerHTML = anfrage ? '♟️ <b>Herausforderung!</b> Zum Taktikraum' : rest > 0 ? `♟️ Taktikraum offen · <b>${mmss(rest)}</b>` : '♟️ Taktikraum: Rangliste ansehen';
+}
+async function trLageHolen() {
+  const l = await api.trLage(tr.s.id);
+  if (!tr) return;
+  const off = new Date(l.now).getTime() - Date.now();
+  tr.off = tr.lage ? Math.round(tr.off * 0.7 + off * 0.3) : off;
+  tr.lage = l; tr.s = l.session;
+}
+const trRangHolen = cbEinzeln(async () => { try { const r = await api.trRangliste(); if (tr) { tr.rang = trRanglisten(r.partien); if (tr.ansicht === 'lobby') trRangZeigen(); } } catch (e) { console.warn(e); } });
+const trTick = cbEinzeln(async () => {
+  if (!tr || ['partie', 'hangman', 'ende'].includes(tr.ansicht) && !tr.min) return;
+  try { await trLageHolen(); } catch (e) { if (/Kein Zugriff/.test(e.message)) return trSchliessen(); console.warn(e); return; }
+  if (!tr) return;
+  const ich = user.id, l = tr.lage;
+  for (const g of l.spiele) {
+    const key = g.id + g.status; if (tr.gesehen.has(key)) continue; tr.gesehen.add(key);
+    if (g.created_by === ich && g.status === 'abgelehnt') { tr.cooldownBis = new Date(g.decided_at).getTime() + CB_COOLDOWN; tr.meldung = `${trNameVoll(g.declined_by)} hat abgelehnt.`; }
+    if (g.created_by === ich && g.status === 'zurueck' && !tr.zurueckSelbst?.has(g.id)) tr.meldung = 'Deine Herausforderung ist verfallen.';
+    if (g.status === 'fertig' && g.spiel !== 'hangman') trRangHolen();
+  }
+  if (trJetzt() > new Date(tr.s.ends_at).getTime() + TR_NACHSPIEL + 10 * 60e3 && !tr.partie && !tr.hmSpiel) return trSchliessen();
+  const mein = l.spiele.find(g => g.status === 'laeuft' && g.players.includes(ich) && !tr.fertige.has(g.id));
+  if (mein) { if (tr.min) trMaximieren(); return trPartieStarten(mein.id); }
+  if (tr.min) return trPille();
+  const on = Object.entries(l.presence).filter(([, t]) => trJetzt() - new Date(t) < CB_ONLINE).map(([id]) => id).sort().join();
+  const sig = JSON.stringify([l.spiele.map(g => [g.id, g.status, g.n]), on, tr.s.ends_at, tr.meldung, l.sperre]);
+  if (tr.ansicht === 'lobby' && sig !== tr.sig) { tr.sig = sig; trLobby(); }
+});
+function trUhr() {
+  if (!tr) return;
+  const rest = new Date(tr.s.ends_at) - trJetzt();
+  if (tr.min) return trPille();
+  tr.el.querySelectorAll('[data-cb-uhr]').forEach(e => { e.textContent = rest > 0 ? mmss(rest) : 'geschlossen'; e.classList.toggle('knapp', rest < 60000); });
+  tr.el.querySelectorAll('[data-ablauf]').forEach(e => { e.textContent = Math.max(0, Math.ceil((+e.dataset.ablauf - trJetzt()) / 1000)) + ' s'; });
+  const sp = tr.el.querySelector('[data-sperre]'); if (sp) { const r = new Date(tr.lage?.sperre || 0) - trJetzt(); if (r <= 0 && tr.ansicht === 'lobby') { tr.lage.sperre = null; trLobby(); } else sp.textContent = mmss(r); }
+  const b = tr.el.querySelector('#tkLos'), cd = tr.cooldownBis - trJetzt();
+  if (b && tr.ansicht === 'lobby') { if (cd > 0) { b.disabled = true; b.textContent = `Kurz warten … ${Math.ceil(cd / 1000)} s`; } else if (b.textContent.startsWith('Kurz')) trLobby(); }
+}
+function trZeige(a) {
+  if (!tr) return;
+  if (tr.ansicht !== a) tr.box.scrollTop = 0;
+  tr.ansicht = a; tr.sig = null;
+  if (a === 'intro') return trIntro();
+  if (a === 'lobby') return trLobby();
+}
+const trKopf = (extra = '') => `<header class="cb-kopf tk-kopf"><span class="cb-marke">♟️ Taktikraum</span>${extra}<span class="cb-uhr" data-cb-uhr title="Der Raum ist noch so lange offen">${mmss(new Date(tr.s.ends_at) - trJetzt())}</span></header>`;
+function trIntro() {
+  tr.el.innerHTML = `<div class="cb-intro tk-intro">
+    <div class="tk-intro-bild" aria-hidden="true"><span>♞</span><span>🔴</span><span>⚪</span><span>${TK().spiele.schiffe.icon}</span><span>${TK().hangman.icon}</span></div>
+    <span class="cb-tag">Der Taktikraum ist offen</span>
+    <h2 class="cb-titel">Zeit für Strategie!</h2>
+    <p class="cb-zeit">Der Raum ist offen: <b data-cb-uhr>${mmss(new Date(tr.s.ends_at) - trJetzt())}</b> Minuten</p>
+    <div class="tk-spiele-info">${TK().liste.map(G => `<span><i>${G.icon}</i><b>${G.name}</b><small>${esc(G.kurz)}</small></span>`).join('')}<span><i>${TK().hangman.icon}</i><b>Hangman</b><small>Allein: Errate die Voci.</small></span></div>
+    <ul class="cb-regeln">
+      <li><b>Fair spielen:</b> Wer eine Partie verlässt oder 45 Sekunden nichts tut, verliert und ist <b>3 Minuten gesperrt</b>.</li>
+      <li><b>Rangliste:</b> Jede Partie zählt für die Elo-Wertung deiner Klasse – über viele Wochen.</li>
+    </ul>
+    <div class="cb-knopfreihe"><button class="cb-btn gross" type="button" id="tkRein">Rein in den Taktikraum ♟️</button><button class="cb-btn ghost" type="button" id="tkSpaeter">Später</button></div>
+  </div>`;
+  tr.el.querySelector('#tkRein').onclick = () => trZeige('lobby');
+  tr.el.querySelector('#tkSpaeter').onclick = () => trMinimieren();
+  tr.el.querySelector('#tkRein').focus();
+}
+function trLobby() {
+  const l = tr.lage, ich = user.id, jetzt = trJetzt(), S = l.spiele, offen = jetzt < new Date(tr.s.ends_at);
+  const laufend = S.filter(g => g.status === 'laeuft'), spielt = new Set(laufend.flatMap(g => g.players));
+  const online = id => l.presence[id] && jetzt - new Date(l.presence[id]) < CB_ONLINE;
+  const eingehend = S.filter(g => g.status === 'offen' && g.players.includes(ich) && g.created_by !== ich);
+  const ausgehend = S.find(g => g.status === 'offen' && g.created_by === ich);
+  const andere = tr.klasse.filter(k => k.id !== ich).map(k => ({ ...k, on: online(k.id), spielt: spielt.has(k.id) })).sort((a, b) => (b.on - a.on) || trNameVoll(a.id).localeCompare(trNameVoll(b.id)));
+  if (tr.gegner && !andere.some(k => k.id === tr.gegner && k.on && !k.spielt)) tr.gegner = null;
+  const sperre = l.sperre && new Date(l.sperre) > jetzt, cool = tr.cooldownBis > jetzt;
+  const fertig = S.filter(g => g.status === 'fertig' && g.spiel !== 'hangman' && g.ergebnis !== 'abgebrochen').slice(-6).reverse();
+  const hm = tr.spiel === 'hangman', units = TR_HM_UNITS[tr.hm.sprache]; if (!units.includes(tr.hm.unit)) tr.hm.unit = units[units.length - 1];
+  tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-knopf"><button class="cb-btn ghost sm" type="button" id="tkMin" title="Der Raum bleibt offen. Unten rechts kommst du zurück.">Raum verlassen</button></span>`)}
+  <div class="cb-lobby">
+    <div class="cb-haupt">
+      ${sperre ? `<div class="tk-sperre" role="status">⛔ Du bist noch <b data-sperre>${mmss(new Date(l.sperre) - jetzt)}</b> gesperrt, weil du eine Partie verlassen hast.</div>` : ''}
+      ${!offen ? '<div class="cb-meldung">Der Taktikraum ist geschlossen. Laufende Partien dürfen noch kurz fertig gespielt werden.</div>' : ''}
+      ${tr.meldung ? `<div class="cb-meldung" role="status">${esc(tr.meldung)}</div>` : ''}
+      ${eingehend.map(g => `<div class="cb-anfrage tk-anfrage" role="alert"><div class="cb-anf-icon">${trSpielIcon(g.spiel)}</div><div class="cb-anf-text"><b>${esc(trNameVoll(g.created_by))}</b> fordert dich heraus!<span>${esc(trSpielName(g.spiel))} · verfällt in <span data-ablauf="${new Date(g.created_at).getTime() + CB_EINLADUNG}">${Math.ceil((new Date(g.created_at).getTime() + CB_EINLADUNG - jetzt) / 1000)} s</span></span></div>
+        <div class="cb-anf-knopf"><button class="cb-btn" type="button" data-ja="${esc(g.id)}" ${sperre ? 'disabled' : ''}>Annehmen</button><button class="cb-btn ghost" type="button" data-nein="${esc(g.id)}">Ablehnen</button></div></div>`).join('')}
+      ${ausgehend ? `<div class="cb-warte"><span class="cb-spinner" aria-hidden="true"></span><div>Du hast <b>${esc(trNameVoll(ausgehend.players.find(p => p !== ich)))}</b> zu <b>${trSpielIcon(ausgehend.spiel)} ${esc(trSpielName(ausgehend.spiel))}</b> herausgefordert.<br><span class="small">Warte auf Antwort … <span data-ablauf="${new Date(ausgehend.created_at).getTime() + CB_EINLADUNG}"></span></span></div><button class="cb-btn ghost sm" type="button" id="tkZurueck" data-id="${esc(ausgehend.id)}">Zurückziehen</button></div>` : ''}
+      <section class="cb-box"><h3>1 · Spiel wählen</h3>
+        <div class="tk-wahl" role="radiogroup" aria-label="Spiel">${[...TK().liste.map(G => [G.id, G.icon, G.name, 'zu zweit']), ['hangman', TK().hangman.icon, 'Hangman', 'allein']].map(([id, ic, nm, art]) => `<button type="button" role="radio" aria-checked="${tr.spiel === id}" class="tk-wahl-k sp-${id} ${tr.spiel === id ? 'on' : ''}" data-spiel="${id}"><span class="tk-wahl-bild" aria-hidden="true">${ic}</span><b>${nm}</b><small>${art}</small></button>`).join('')}</div>
+        ${hm ? '' : `<details class="tk-regeln"><summary>Regeln: ${esc(trSpielName(tr.spiel))}</summary><ul>${TK().spiele[tr.spiel].regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`}
+      </section>
+      ${hm ? `<section class="cb-box"><h3>2 · Sprache und Unit</h3>
+        <div class="tk-hm-wahl"><div class="tk-seg" role="radiogroup">${[['en', '🇬🇧 English'], ['fr', '🇫🇷 Français']].map(([k, t]) => `<button type="button" class="${tr.hm.sprache === k ? 'on' : ''}" data-hm-sprache="${k}">${t}</button>`).join('')}</div>
+        <div class="tk-seg" role="radiogroup">${units.map(u => `<button type="button" class="${tr.hm.unit === u ? 'on' : ''}" data-hm-unit="${u}">${tr.hm.sprache === 'en' ? 'Unit' : 'Unité'} ${u.slice(1)}</button>`).join('')}</div></div>
+        <details class="tk-regeln"><summary>Regeln: Hangman</summary><ul>${TK().hangman.regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>
+      </section>
+      <button class="cb-btn gross" type="button" id="tkHm" ${sperre || !offen ? 'disabled' : ''}>${TK().hangman.icon} Hangman starten</button>`
+      : `<section class="cb-box"><h3>2 · Gegner wählen</h3>
+        <div class="cb-leute">${andere.map(k => `<button type="button" class="cb-person ${k.on ? 'on' : 'off'} ${k.spielt ? 'duell' : ''} ${tr.gegner === k.id ? 'gewaehlt' : ''}" data-person="${esc(k.id)}" ${!k.on || k.spielt ? 'disabled' : ''} aria-pressed="${tr.gegner === k.id}"><span class="cb-punkt"></span>${esc(trNameVoll(k.id))}${k.spielt ? ' <small>spielt gerade</small>' : !k.on ? ' <small>nicht da</small>' : ''}</button>`).join('') || '<p class="small">Niemand sonst in der Klasse.</p>'}</div>
+      </section>
+      <button class="cb-btn gross" type="button" id="tkLos" ${!tr.gegner || sperre || cool || !offen ? 'disabled' : ''}>${cool ? `Kurz warten … ${Math.ceil((tr.cooldownBis - jetzt) / 1000)} s` : tr.gegner ? `${trSpielIcon(tr.spiel)} ${esc(trNameVoll(tr.gegner))} zu ${esc(trSpielName(tr.spiel))} herausfordern` : 'Wähle zuerst jemanden aus'}</button>`}
+    </div>
+    <aside class="cb-seite">
+      <section class="cb-box tk-rangbox"><h3>Rangliste der Klasse</h3><div class="tk-tabs" role="tablist">${TR_TABS.map((t, i) => `<button type="button" role="tab" aria-selected="${i === tr.rangTab}" class="${i === tr.rangTab ? 'on' : ''}" data-rtab="${i}" title="${esc(trTabName(t))}">${trSpielIcon(t[0])}${t[0] === 'hangman' ? `<small>${t[1].toUpperCase()}</small>` : ''}</button>`).join('')}</div><div id="tkRang"></div></section>
+      <section class="cb-box"><h3>Gerade im Taktikraum</h3><ul class="cb-ticker">
+        ${laufend.map(g => `<li>${trSpielIcon(g.spiel)} ${g.players.map(p => esc(trNameVoll(p))).join(' vs. ')} <span>${esc(trSpielName(g.spiel))}</span></li>`).join('')}
+        ${fertig.map(g => `<li>${g.winner ? `🏆 <b>${esc(trNameVoll(g.winner))}</b> besiegt ${esc(trNameVoll(g.players.find(p => p !== g.winner)))}` : `🤝 ${g.players.map(p => esc(trNameVoll(p))).join(' – ')}`} <span>${trSpielIcon(g.spiel)}${g.ergebnis === 'inaktiv' ? ' · inaktiv' : g.ergebnis === 'aufgabe' ? ' · aufgegeben' : ''}</span></li>`).join('')}
+        ${!laufend.length && !fertig.length ? '<li class="small">Noch keine Partien. Fordere jemanden heraus!</li>' : ''}</ul></section>
+    </aside>
+  </div>`;
+  trRangZeigen();
+  const el = tr.el;
+  el.querySelector('#tkMin').onclick = () => trMinimieren();
+  el.querySelectorAll('[data-spiel]').forEach(b => b.onclick = () => { tr.spiel = b.dataset.spiel; store.set('zopamp-tr-spiel', tr.spiel); trLobby(); });
+  el.querySelectorAll('[data-person]').forEach(b => b.onclick = () => { tr.gegner = tr.gegner === b.dataset.person ? null : b.dataset.person; trLobby(); });
+  el.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { tr.rangTab = +b.dataset.rtab; store.set('zopamp-tr-rangtab', tr.rangTab); el.querySelectorAll('[data-rtab]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); trRangZeigen(); });
+  el.querySelectorAll('[data-hm-sprache]').forEach(b => b.onclick = () => { tr.hm.sprache = b.dataset.hmSprache; store.set('zopamp-tr-hm-sprache', tr.hm.sprache); trLobby(); });
+  el.querySelectorAll('[data-hm-unit]').forEach(b => b.onclick = () => { tr.hm.unit = b.dataset.hmUnit; store.set('zopamp-tr-hm-unit', tr.hm.unit); trLobby(); });
+  el.querySelector('#tkHm')?.addEventListener('click', () => trHangmanStarten());
+  const los = el.querySelector('#tkLos');
+  if (los) los.onclick = async () => { los.disabled = true; tr.meldung = '';
+    try { await api.trEinladen(tr.s.id, tr.gegner, tr.spiel); tr.gegner = null; await trLageHolen(); } catch (e) { tr.meldung = e.message; if (/5 Sekunden/.test(e.message)) tr.cooldownBis = trJetzt() + 3000; }
+    if (tr) trLobby(); };
+  el.querySelector('#tkZurueck')?.addEventListener('click', async e => { (tr.zurueckSelbst ||= new Set()).add(e.target.dataset.id); try { await api.trZurueck(e.target.dataset.id); await trLageHolen(); } catch (x) { tr.meldung = x.message; } if (tr) trLobby(); });
+  el.querySelectorAll('[data-ja],[data-nein]').forEach(b => b.onclick = async () => {
+    const ja = !!b.dataset.ja, id = b.dataset.ja || b.dataset.nein; b.disabled = true; tr.meldung = '';
+    try { const g = await api.trAntwort(id, ja); if (ja && ausgehend) (tr.zurueckSelbst ||= new Set()).add(ausgehend.id); await trLageHolen(); if (g.status === 'laeuft') return trPartieStarten(g.id); }
+    catch (e) { tr.meldung = e.message; await trLageHolen().catch(() => {}); }
+    if (tr) trLobby(); });
+}
+function trRangZeigen() {
+  const box = tr?.el.querySelector('#tkRang'); if (!box) return;
+  if (!tr.rang) { box.innerHTML = '<p class="small">Wird geladen …</p>'; return; }
+  const t = TR_TABS[tr.rangTab], liste = tr.rang[t[0] === 'hangman' ? 'hangman-' + t[1] : t[0]] || [];
+  box.innerHTML = `<p class="tk-rang-titel">${trSpielIcon(t[0])} ${esc(trTabName(t))}</p>${trRangTabelle(t, liste, trNameVoll, user.id, false)}`;
+}
+
+/* ---------- Partie (zu zweit) ---------- */
+async function trPartieStarten(pid) {
+  if (!tr || tr.partie?.id === pid) return;
+  clearInterval(tr.ppoll); clearInterval(tr.ptick);
+  tr.ansicht = 'partie'; tr.box.scrollTop = 0;
+  tr.partie = { id: pid, g: null, ui: {}, sig: '', meinZugSeit: Date.now(), warn: false, inaktivVersuch: 0, sendet: false };
+  tr.el.innerHTML = `${trKopf()}<div class="tk-partie"><div class="cb-warte gross"><span class="cb-spinner"></span>Die Partie wird geladen …</div></div>`;
+  await trPartiePoll();
+  if (!tr?.partie) return;
+  tr.ppoll = setInterval(trPartiePoll, 1500);
+  tr.ptick = setInterval(trPartieTick, 250);
+}
+const trPartiePoll = cbEinzeln(async () => {
+  const P = tr?.partie; if (!P || P.ende) return;
+  try {
+    const r = await api.trSpiel(P.id, Date.now() - tr.zuletztAktiv < 6000);
+    if (!tr || tr.partie !== P) return;
+    tr.off = Math.round(tr.off * 0.7 + (new Date(r.now) - Date.now()) * 0.3); tr.s = r.session;
+    if (r.flotte) P.flotte = r.flotte;
+    trPartieSetzen(r.spiel);
+  } catch (e) { console.warn(e); }
+});
+/* Neue Server-Daten übernehmen und nur bei Änderungen neu zeichnen */
+function trPartieSetzen(g) {
+  const P = tr.partie, alt = P.g; P.g = g; P.ich = g.players.indexOf(user.id);
+  if (g.spiel === 'schiffe') P.s = { bereit: g.bereit, schuesse: g.zuege, am: g.am_zug };
+  else { try { P.s = TK().stellung(g.spiel, g.zuege); } catch (e) { console.error(e); } }
+  const meinZug = trMussIch(P);
+  if (meinZug && (!alt || !trMussIch({ ...P, g: alt, s: P.altS }))) P.meinZugSeit = Date.now();
+  P.altS = P.s;
+  if (g.status !== 'laeuft') return trPartieEnde();
+  const sig = JSON.stringify([g.zuege.length, g.am_zug, g.bereit, g.remis, g.status]);
+  if (sig !== P.sig) { P.sig = sig; if (alt && alt.zuege.length !== g.zuege.length) P.ui = g.spiel === 'schiffe' ? P.ui : {}; trPartieRender(); }
+  else trPartieStatus();
+}
+/* Muss ich gerade etwas tun? (am Zug oder Schiffe noch nicht aufgestellt) */
+function trMussIch(P) {
+  const g = P.g; if (!g || g.status !== 'laeuft') return false;
+  if (g.spiel === 'schiffe') { if (!g.bereit[P.ich]) return true; if (!g.bereit[1 - P.ich]) return false; }
+  return g.am_zug === P.ich;
+}
+function trMussGegner(P) {
+  const g = P.g; if (!g || g.status !== 'laeuft') return false;
+  if (g.spiel === 'schiffe') { if (!g.bereit[1 - P.ich]) return true; if (!g.bereit[P.ich]) return false; }
+  return g.am_zug !== P.ich;
+}
+function trPartieRender() {
+  const P = tr.partie, g = P.g, G = TK().spiele[g.spiel], ich = P.ich, geg = g.players[1 - ich];
+  const farbe = i => G.farben[i];
+  const spieler = i => `<div class="tk-sp ${i === ich ? 'ich' : ''} ${g.spiel !== 'schiffe' || (g.bereit[0] && g.bereit[1]) ? (g.am_zug === i ? 'dran' : '') : ''}"><span class="tk-sp-stein f${i} sp-${g.spiel}" aria-hidden="true"></span><span><b>${esc(i === ich ? 'Du' : trNameVoll(g.players[i]))}</b><small>${esc(farbe(i))}</small></span></div>`;
+  const remisKnopf = ['schach', 'muehle'].includes(g.spiel);
+  tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-spiel">${G.icon} ${esc(G.name)}</span>`)}
+    <div class="tk-partie sp-${g.spiel}">
+      <div class="tk-spielerleiste">${spieler(ich)}<span class="tk-vs">vs.</span>${spieler(1 - ich)}</div>
+      <div class="tk-status" aria-live="polite"></div>
+      <div class="tk-brett-box">${g.spiel === 'schiffe' ? G.zeichne(P.s, ich, P.ui, P.flotte) : G.zeichne(P.s, ich, P.ui)}</div>
+      <div class="tk-aktionen">${remisKnopf ? `<button class="cb-btn ghost sm" type="button" id="tkRemis" ${g.remis ? 'disabled' : ''}>½ Unentschieden anbieten</button>` : ''}<details class="tk-regeln"><summary>Regeln</summary><ul>${G.regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details><button class="cb-aufgeben" type="button" id="tkAuf">🏳️ Aufgeben</button></div>
+    </div>
+    <div class="tk-warnung hidden" role="alertdialog" aria-label="Inaktivität"><div><b class="tk-warn-zahl">15</b><p>Bist du noch da?<br><small>Sonst verlierst du die Partie und bist 3 Minuten gesperrt.</small></p><button class="cb-btn gross" type="button" id="tkDa">Ich bin da!</button></div></div>`;
+  trPartieStatus();
+  const el = tr.el;
+  el.querySelectorAll('.tk-brett-box [data-f]').forEach(b => { b.onclick = () => trBrettKlick(b.dataset.f); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trBrettKlick(b.dataset.f); } }; });
+  if (g.spiel === 'schiffe' && !g.bereit[ich]) el.querySelectorAll('.tk-setzen .tk-zelle').forEach(z => z.onmouseenter = () => { P.ui = { ...P.ui, hover: z.dataset.f }; const vor = el.querySelectorAll('.tk-zelle.vorschau'); vor.forEach(x => x.classList.remove('vorschau', 'falsch')); trVorschau(); });
+  el.querySelector('#tkRemis')?.addEventListener('click', async e => { e.target.disabled = true; try { trPartieSetzen(await api.trRemis(P.id, 'anbieten')); } catch (x) { toast(x.message); } });
+  el.querySelector('#tkAuf').onclick = e => {
+    if (!e.target.dataset.sicher) { e.target.dataset.sicher = '1'; e.target.textContent = 'Wirklich aufgeben? Du verlierst und bist 3 Minuten gesperrt. Nochmals klicken.'; return; }
+    trAufgeben('aufgabe');
+  };
+  el.querySelector('#tkDa').onclick = () => { tr.zuletztAktiv = Date.now(); trPartieTick(); };
+}
+/* Vorschau beim Aufstellen der Schiffe ohne ganzes Neuzeichnen */
+function trVorschau() {
+  const P = tr.partie, ui = P.ui; if (!ui.hover || ui.wahl == null) return;
+  const S = TK().spiele.schiffe, f = ui.f || S.FLOTTE.map(() => null), [x, y] = ui.hover.split(',').map(Number), neu = [x, y, S.FLOTTE[ui.wahl][1], ui.h !== false], ok = S.passt(f, neu, ui.wahl);
+  for (const [a, b] of S.zellen(neu)) { const z = tr.el.querySelector(`.tk-setzen [data-f="${a},${b}"]`); if (z) z.classList.add('vorschau'), ok || z.classList.add('falsch'); }
+}
+function trPartieStatus() {
+  const P = tr.partie, g = P.g, box = tr.el.querySelector('.tk-status'); if (!box || !g) return;
+  const ich = P.ich, geg = g.players[1 - ich];
+  let t = '';
+  if (g.remis && g.remis !== user.id) t = `<div class="tk-remis">🤝 ${esc(trNameVoll(geg))} bietet ein Unentschieden an. <button class="cb-btn sm" type="button" data-remis="annehmen">Annehmen</button><button class="cb-btn ghost sm" type="button" data-remis="ablehnen">Ablehnen</button></div>`;
+  else if (g.remis === user.id) t = '<p>Du hast ein Unentschieden angeboten. Warte auf die Antwort …</p>';
+  else if (g.spiel === 'schiffe' && !g.bereit[ich]) t = '<p>⚓ Stelle deine Flotte auf.</p>';
+  else if (trMussIch(P)) t = `<p class="dran">${g.spiel === 'schiffe' ? '🎯 Du bist dran: Schiess aufs Meer des Gegners!' : 'Du bist am Zug.'}</p>`;
+  else t = `<p>${esc(trNameVoll(geg))} ${g.spiel === 'schiffe' && !g.bereit[1 - ich] ? 'stellt die Flotte auf' : 'ist am Zug'} …</p>`;
+  if (P.gegnerWarn) t += `<p class="tk-geg-warn">⏳ ${esc(trNameVoll(geg))} reagiert nicht. Noch <b>${P.gegnerWarn}</b> s, dann gewinnst du.</p>`;
+  if (trJetzt() > new Date(tr.s.ends_at)) t += `<p class="tk-geg-warn">⏰ Der Taktikraum ist geschlossen. Die Partie wird in <b>${mmss(new Date(tr.s.ends_at).getTime() + TR_NACHSPIEL - trJetzt())}</b> ohne Wertung abgebrochen.</p>`;
+  if (box.dataset.t !== t) { box.dataset.t = t; box.innerHTML = t; box.querySelectorAll('[data-remis]').forEach(b => b.onclick = async () => { b.disabled = true; try { trPartieSetzen(await api.trRemis(P.id, b.dataset.remis)); } catch (x) { toast(x.message); } }); }
+}
+async function trBrettKlick(f) {
+  const P = tr.partie, g = P.g; if (!g || g.status !== 'laeuft' || P.sendet) return;
+  tr.zuletztAktiv = Date.now();
+  const G = TK().spiele[g.spiel];
+  if (g.spiel === 'schiffe' && !g.bereit[P.ich]) {
+    const r = G.klickSetzen(P.ui, f); P.ui = r.ui;
+    if (r.fehler) toast(r.fehler);
+    if (r.flotte) { P.sendet = true; try { const neu = await api.trFlotte(P.id, r.flotte); P.flotte = r.flotte; P.ui = {}; P.sendet = false; P.sig = ''; trPartieSetzen(neu); } catch (e) { P.sendet = false; toast(e.message); } return; }
+    return trPartieRender();
+  }
+  if (!trMussIch(P)) return;
+  const r = G.klick(P.s, P.ich, P.ui, f); P.ui = r.ui || {};
+  if (!r.zug) return trPartieRender();
+  P.sendet = true;
+  try {
+    let neu;
+    if (g.spiel === 'schiffe') neu = await api.trSchuss(P.id, r.zug.x, r.zug.y);
+    else {
+      const st = G.anwenden(P.s, r.zug), e = G.ende(st);
+      neu = await api.trZug(P.id, g.zuege.length, r.zug, e ? (e.sieger === P.ich ? 'sieg' : e.sieger == null ? 'remis' : null) : null);
+    }
+    P.sendet = false; P.ui = {}; trPartieSetzen(neu);
+  } catch (e) { P.sendet = false; P.ui = {}; toast(e.message); P.sig = ''; trPartiePoll(); }
+}
+async function trAufgeben(grund) {
+  const P = tr?.partie; if (!P || P.ende) return;
+  try { const g = await api.trAufgeben(P.id, grund); trPartieSetzen(g); } catch (e) { toast(e.message); }
+}
+function trPartieTick() {
+  const P = tr?.partie; if (!P || !P.g || P.ende) return;
+  const warn = tr.el.querySelector('.tk-warnung');
+  /* eigene Inaktivität: 30 s nichts tun, während man dran ist → 15 s Warnung → raus */
+  if (trMussIch(P)) {
+    const idle = Date.now() - Math.max(tr.zuletztAktiv, P.meinZugSeit);
+    if (idle > TR_INAKTIV) {
+      const rest = Math.ceil((TR_INAKTIV + TR_WARNUNG - idle) / 1000);
+      if (warn) { warn.classList.remove('hidden'); warn.querySelector('.tk-warn-zahl').textContent = Math.max(0, rest); }
+      if (rest <= 0 && !P.raus) { P.raus = true; trAufgeben('inaktiv'); }
+    } else warn?.classList.add('hidden');
+  } else warn?.classList.add('hidden');
+  /* Gegner untätig? (Serverzeit) */
+  const g = P.g, geg = g.players[1 - P.ich];
+  if (trMussGegner(P)) {
+    const zuletzt = Math.max(...[g.letzte_aktion, g.started_at, g.aktiv?.[geg]].filter(Boolean).map(x => new Date(x).getTime()));
+    const idle = trJetzt() - zuletzt;
+    P.gegnerWarn = idle > TR_INAKTIV ? Math.max(0, Math.ceil((TR_INAKTIV + TR_WARNUNG - idle) / 1000)) : 0;
+    if (idle > TR_INAKTIV + TR_WARNUNG + 1500 && Date.now() - P.inaktivVersuch > 4000) {
+      P.inaktivVersuch = Date.now();
+      api.trInaktiv(P.id).then(x => tr?.partie === P && trPartieSetzen(x)).catch(() => {});
+    }
+  } else P.gegnerWarn = 0;
+  trPartieStatus();
+}
+async function trPartieEnde() {
+  const P = tr.partie; if (P.ende) return; P.ende = true;
+  clearInterval(tr.ppoll); clearInterval(tr.ptick);
+  tr.fertige.add(P.id); tr.ansicht = 'ende';
+  const g = P.g, ich = user.id, G = TK().spiele[g.spiel], geg = g.players.find(p => p !== ich);
+  const e = g.spiel !== 'schiffe' && P.s ? G.ende(P.s) : g.spiel === 'schiffe' ? G.ende(P.s) : null;
+  const grund = { inaktiv: g.verlierer === ich ? 'Du warst zu lange untätig.' : `${trNameVoll(geg)} war zu lange untätig.`, aufgabe: g.verlierer === ich ? 'Du hast aufgegeben.' : `${trNameVoll(geg)} hat aufgegeben.`, abgebrochen: 'Die Zeit ist um – die Partie zählt nicht.' }[g.ergebnis] || (g.ergebnis === 'remis' && !e ? 'Unentschieden vereinbart.' : e?.grund || '');
+  const sieg = g.winner === ich, remis = !g.winner;
+  let delta = '';
+  try { const r = await api.trRangliste(); if (tr) { tr.rang = trRanglisten(r.partien); const d = r.partien.find(x => x.id === g.id)?._delta?.[ich]; { if (d != null) delta = `<p class="tk-elo-delta ${d >= 0 ? 'plus' : 'minus'}">Elo ${d >= 0 ? '+' : '−'}${Math.abs(d)} · jetzt <b>${tr.rang[g.spiel].find(x => x.id === ich)?.elo ?? 1000}</b></p>`; } } } catch (x) { console.warn(x); }
+  if (!tr) return;
+  const brett = g.spiel === 'schiffe' ? G.zeichne(P.s, P.ich, {}, P.flotte) : G.zeichne(P.s, P.ich, {});
+  const gesperrt = g.verlierer === ich && ['aufgabe', 'inaktiv'].includes(g.ergebnis);
+  tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-spiel">${G.icon} ${esc(G.name)}</span>`)}
+    <div class="tk-ende ${sieg ? 'sieg' : remis ? 'remis' : 'niederlage'}">
+      <div class="tk-ende-kopf">${sieg ? `<div class="cb-pokal">${CB_POKAL}<span class="cb-funken" aria-hidden="true">${'<i></i>'.repeat(14)}</span></div>` : `<div class="cb-pokal unentschieden">${remis ? '🤝' : '🎯'}</div>`}
+        <div><h2 class="cb-titel">${g.ergebnis === 'abgebrochen' ? 'Abgebrochen' : sieg ? 'Du hast gewonnen!' : remis ? 'Unentschieden!' : `${esc(trNameVoll(geg))} gewinnt`}</h2><p class="tk-grund">${esc(grund)}</p>${delta}
+        ${gesperrt ? '<p class="tk-sperre">⛔ Du bist jetzt 3 Minuten gesperrt.</p>' : ''}</div></div>
+      <div class="cb-knopfreihe">${!gesperrt && trJetzt() < new Date(tr.s.ends_at) && g.ergebnis !== 'abgebrochen' ? `<button class="cb-btn" type="button" id="tkRevanche">🔁 Revanche fordern</button>` : ''}<button class="cb-btn ghost" type="button" id="tkZurLobby">Zurück in den Taktikraum</button></div>
+      <div class="tk-brett-box fertig">${brett}</div>
+    </div>`;
+  tr.el.querySelector('#tkZurLobby').onclick = async () => { tr.partie = null; await trLageHolen().catch(() => {}); trZeige('lobby'); };
+  tr.el.querySelector('#tkRevanche')?.addEventListener('click', async ev => { ev.target.disabled = true; try { await api.trEinladen(tr.s.id, geg, g.spiel); tr.partie = null; await trLageHolen(); trZeige('lobby'); } catch (x) { toast(x.message); ev.target.disabled = false; } });
+}
+
+/* ---------- Hangman (allein) ---------- */
+function trHangmanStarten() {
+  const H = TK().hangman, l = H.woerter(tr.hm.sprache, tr.hm.unit);
+  if (!l.length) return toast('Für diese Unit gibt es keine passenden Wörter.');
+  const rek = (tr.rang?.['hangman-' + tr.hm.sprache] || []).find(x => x.id === user.id)?.rekord || 0;
+  const liste = l.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  tr.hmSpiel = { liste, i: 0, s: H.neu(liste[0]), woerter: 0, rekord: rek, letzteAktiv: Date.now(), raus: false, gestartet: false };
+  tr.ansicht = 'hangman'; tr.box.scrollTop = 0; tr.zuletztAktiv = Date.now();
+  trHangmanRender();
+  clearInterval(tr.hmTick); tr.hmTick = setInterval(trHangmanTick, 250);
+}
+function trHangmanRender(meldung = '') {
+  const H = TK().hangman, X = tr.hmSpiel, s = X.s, zeigen = H.zeigen(s), fertig = H.geloest(s) || H.verloren(s);
+  const falsch = s.geraten.filter(b => ![...s.wort.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()].includes(b));
+  tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-spiel">${TK().hangman.icon} Hangman · ${tr.hm.sprache === 'en' ? 'English' : 'Français'} ${tr.hm.unit.toUpperCase()}</span>`)}
+    <div class="tk-hm">
+      <div class="tk-hm-zahlen"><span>Diese Runde: <b>${X.woerter}</b> ${X.woerter === 1 ? 'Wort' : 'Wörter'}</span><span>Dein Rekord: <b>${Math.max(X.rekord, X.woerter)}</b></span><span class="tk-leben" aria-label="${H.LEBEN - s.fehler} Versuche übrig">${'♥'.repeat(H.LEBEN - s.fehler)}<i>${'♥'.repeat(s.fehler)}</i></span></div>
+      <div class="tk-hm-mitte">${H.galgen(s.fehler, H.verloren(s))}
+        <div class="tk-hm-wort-box"><p class="tk-hm-de">«${esc(s.de)}»</p>
+          <div class="tk-hm-wort ${H.geloest(s) ? 'geloest' : ''} ${H.verloren(s) ? 'verloren' : ''}">${s.artikel ? `<span class="tk-hm-art">${esc(s.artikel)}</span>` : ''}${zeigen.map((ch, i) => ch === ' ' ? '<span class="tk-hm-luecke leer"></span>' : /[-'’]/.test(ch || '') ? `<span class="tk-hm-luecke zeichen">${esc(ch)}</span>` : `<span class="tk-hm-luecke ${ch ? 'auf' : ''}">${esc(ch ?? (H.verloren(s) ? s.wort[i] : ''))}</span>`).join('')}</div>
+          ${meldung ? `<p class="tk-hm-meldung">${meldung}</p>` : ''}
+          ${falsch.length ? `<p class="small">Falsch: ${falsch.join(' ')}</p>` : ''}</div></div>
+      <div class="tk-tasten">${H.buchstaben.map(b => `<button type="button" data-b="${b}" ${s.geraten.includes(b) || fertig ? 'disabled' : ''} class="${s.geraten.includes(b) ? (falsch.includes(b) ? 'falsch' : 'richtig') : ''}">${b}</button>`).join('')}</div>
+      <div class="cb-knopfreihe">${H.verloren(s) ? '<button class="cb-btn gross" type="button" id="hmEnde">Runde beenden</button>' : `<button class="cb-aufgeben" type="button" id="hmStop">${s.geraten.length ? 'Aufhören (gilt als Aufgeben: 3 Minuten Sperre)' : 'Runde beenden'}</button>`}</div>
+    </div>
+    <div class="tk-warnung hidden" role="alertdialog"><div><b class="tk-warn-zahl">15</b><p>Bist du noch da?<br><small>Sonst endet die Runde und du bist 3 Minuten gesperrt.</small></p><button class="cb-btn gross" type="button" id="tkDa">Ich bin da!</button></div></div>`;
+  const el = tr.el;
+  el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => trHangmanRaten(b.dataset.b));
+  el.querySelector('#tkDa').onclick = () => { tr.zuletztAktiv = Date.now(); };
+  el.querySelector('#hmEnde')?.addEventListener('click', () => trHangmanFertig('verloren'));
+  el.querySelector('#hmStop')?.addEventListener('click', e => {
+    if (!s.geraten.length) return trHangmanFertig('beendet');
+    if (!e.target.dataset.sicher) { e.target.dataset.sicher = '1'; e.target.textContent = 'Wirklich aufhören? Nochmals klicken.'; return; }
+    trHangmanFertig('aufgabe');
+  });
+}
+function trHangmanRaten(b) {
+  const H = TK().hangman, X = tr.hmSpiel; if (!X || X.ende || H.geloest(X.s) || H.verloren(X.s)) return;
+  tr.zuletztAktiv = Date.now();
+  X.s = H.raten(X.s, b);
+  if (H.geloest(X.s)) {
+    X.woerter++;
+    trHangmanRender('✓ Richtig! Nächstes Wort …');
+    setTimeout(() => { if (!tr?.hmSpiel || tr.hmSpiel !== X || X.ende) return;
+      if (trJetzt() > new Date(tr.s.ends_at)) return trHangmanFertig('beendet');
+      X.i = (X.i + 1) % X.liste.length; X.s = H.neu(X.liste[X.i]); tr.zuletztAktiv = Date.now(); trHangmanRender(); }, 1300);
+  } else if (H.verloren(X.s)) trHangmanRender(`Schade! Das Wort war «${esc((X.s.artikel ? X.s.artikel + ' ' : '') + X.s.wort)}».`);
+  else trHangmanRender();
+}
+/* Tastatur für Hangman */
+document.addEventListener('keydown', e => {
+  if (!tr || tr.ansicht !== 'hangman' || tr.min || e.ctrlKey || e.metaKey || e.altKey) return;
+  const b = e.key.length === 1 ? e.key.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase() : '';
+  if (/^[A-Z]$/.test(b)) { e.preventDefault(); trHangmanRaten(b); }
+});
+function trHangmanTick() {
+  const X = tr?.hmSpiel; if (!X || X.ende || tr.ansicht !== 'hangman') return;
+  const H = TK().hangman, warn = tr.el.querySelector('.tk-warnung');
+  if (H.geloest(X.s) || H.verloren(X.s)) { warn?.classList.add('hidden'); return; }
+  const idle = Date.now() - tr.zuletztAktiv;
+  if (idle > TR_INAKTIV) { const rest = Math.ceil((TR_INAKTIV + TR_WARNUNG - idle) / 1000); warn?.classList.remove('hidden'); if (warn) warn.querySelector('.tk-warn-zahl').textContent = Math.max(0, rest); if (rest <= 0) trHangmanFertig('inaktiv'); }
+  else warn?.classList.add('hidden');
+}
+async function trHangmanFertig(grund) {
+  const X = tr.hmSpiel; if (!X || X.ende) return; X.ende = true;
+  clearInterval(tr.hmTick); tr.ansicht = 'ende';
+  try { await api.trHangman(tr.s.id, tr.hm.sprache, tr.hm.unit, X.woerter, grund); } catch (e) { toast(e.message); }
+  await trLageHolen().catch(() => {}); await trRangHolen();
+  if (!tr) return;
+  const neuRekord = X.woerter > X.rekord && X.woerter > 0, gesperrt = ['aufgabe', 'inaktiv'].includes(grund);
+  tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-spiel">${TK().hangman.icon} Hangman</span>`)}<div class="tk-ende ${neuRekord ? 'sieg' : 'remis'}"><div class="tk-ende-kopf">
+      ${neuRekord ? `<div class="cb-pokal">${CB_POKAL}<span class="cb-funken" aria-hidden="true">${'<i></i>'.repeat(14)}</span></div>` : `<div class="cb-pokal unentschieden tk-ico-gross">${TK().hangman.icon}</div>`}
+      <div><h2 class="cb-titel">${neuRekord ? 'Neuer Rekord!' : 'Runde vorbei'}</h2><p class="tk-grund">Du hast <b>${X.woerter}</b> ${X.woerter === 1 ? 'Wort' : 'Wörter'} erraten.${grund === 'inaktiv' ? ' Du warst zu lange untätig.' : ''}</p>
+      ${gesperrt ? '<p class="tk-sperre">⛔ Du bist jetzt 3 Minuten gesperrt.</p>' : ''}</div></div>
+    <div class="cb-knopfreihe">${!gesperrt && trJetzt() < new Date(tr.s.ends_at) ? `<button class="cb-btn" type="button" id="hmNochmal">${TK().hangman.icon} Nochmals spielen</button>` : ''}<button class="cb-btn ghost" type="button" id="tkZurLobby">Zurück in den Taktikraum</button></div></div>`;
+  tr.hmSpiel = null;
+  tr.el.querySelector('#hmNochmal')?.addEventListener('click', () => trHangmanStarten());
+  tr.el.querySelector('#tkZurLobby').onclick = () => trZeige('lobby');
+}
+
+/* ---------- Lehrperson: Reiter «Taktikraum» ---------- */
+let trLpRang = store.get('zopamp-tr-lp', { kl: '', tab: 0 });
+async function viewTaktik() {
+  if (!TK()) { app.innerHTML = '<div class="msg">Die Spiele (inhalte/taktik.js) fehlen.</div>'; return; }
+  app.innerHTML = '<p class="small">Daten werden geladen …</p>';
+  const students = await api.students();
+  let sessions = [], fehlt = false;
+  try { sessions = await api.trSessions(); if (sessions === null) { fehlt = true; sessions = []; } } catch (e) { fehlt = true; }
+  const klassen = [...new Set(students.map(s => s.class_name || ''))].filter(Boolean).sort();
+  if (!klassen.includes(trLpRang.kl)) trLpRang.kl = klassen[0] || '';
+  const namen = id => { const s = students.find(x => x.id === id); return s ? (s.display_name || ohnePrefix(s.username)) : 'Gelöscht'; };
+  const aktiv = sessions.filter(s => new Date(s.ends_at) > Date.now() - TR_NACHSPIEL);
+  const letzte = store.get('zopamp-tr-start', { kl: klassen[0] || '', min: 15 });
+  app.innerHTML = `<div class="hello"><div><h1>♟️ Taktikraum</h1><p>Öffne den Taktikraum für eine Klasse. Die Kinder spielen gegeneinander 4 gewinnt, Mühle, Schach oder Schiffe versenken – oder allein Hangman mit den Voci. Die Rangliste läuft über viele Wochen (Elo-Wertung).</p></div></div>
+    ${fehlt ? '<div class="msg">Der Taktikraum braucht ein Datenbank-Update: Führe <b>supabase/9-update-taktikraum.sql</b> im Supabase SQL Editor aus.</div>' : ''}
+    <section class="panel cb-start"><h2>Taktikraum öffnen</h2>
+      <form id="trStart" class="cb-start-form tk-start-form">
+        <label>Klasse<select name="kl" required>${klassen.map(k => `<option ${k === letzte.kl ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+        <label>Offen für<select name="min">${[5, 10, 15, 20, 25, 30].map(m => `<option value="${m}" ${m === +letzte.min ? 'selected' : ''}>${m} Minuten</option>`).join('')}</select></label>
+        <button class="btn cb-start-btn" type="submit" ${fehlt || !klassen.length ? 'disabled' : ''}>♟️ Taktikraum öffnen</button>
+      </form>
+      <p class="small">Bei den Kindern erscheint ein Fenster. Wer nicht spielen will, kann es schliessen und später über den Knopf unten rechts zurückkehren. Ist die Zeit um, dürfen laufende Partien noch 3 Minuten fertig gespielt werden, danach werden sie ohne Wertung abgebrochen.</p>
+    </section>
+    <div id="trLive">${aktiv.map(s => `<section class="panel cb-live tk-live" data-sid="${esc(s.id)}"><p class="small">Wird geladen …</p></section>`).join('')}</div>
+    <section class="panel tk-lp-rang"><div class="klasse-kopf"><h2>Rangliste</h2><div class="row"><label>Klasse <select id="trRk">${klassen.map(k => `<option ${k === trLpRang.kl ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label><label>Saison <select id="trRs"></select></label><button class="btn ghost sm" type="button" id="trReset">Neue Saison starten</button></div></div>
+      <div class="tk-tabs gross" role="tablist">${TR_TABS.map((t, i) => `<button type="button" role="tab" class="${i === trLpRang.tab ? 'on' : ''}" data-rtab="${i}">${trSpielIcon(t[0])} ${esc(trTabName(t))}</button>`).join('')}</div>
+      <div id="trRang"><p class="small">Wird geladen …</p></div>
+      <p class="small">Elo-Wertung: Alle beginnen mit 1000 Punkten. Ein Sieg gegen eine stärkere Person bringt mehr Punkte als gegen eine schwächere. Wer aufgibt oder rausfliegt, verliert. Die Kinder sehen nur die Top 5 und ihren eigenen Platz.</p>
+    </section>
+    <section class="panel"><h2>Die Spiele</h2><div class="tk-lp-spiele">${[...TK().liste, TK().hangman].map(G => `<details class="rf-runde"><summary>${G.icon} <b>${esc(G.name)}</b> – ${esc(G.kurz)}</summary><ul>${G.regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`).join('')}</div></section>`;
+  let rang = null;
+  const rangLaden = async (saison) => {
+    const box = $('#trRang'); box.innerHTML = '<p class="small">Wird geladen …</p>';
+    try { rang = await api.trRangliste(trLpRang.kl, saison); } catch (e) { box.innerHTML = `<div class="msg">${esc(e.message)}</div>`; return; }
+    $('#trRs').innerHTML = Array.from({ length: rang.aktuell }, (_, i) => rang.aktuell - i).map(n => `<option value="${n}" ${n === rang.saison ? 'selected' : ''}>${n}${n === rang.aktuell ? ' (aktuell)' : ''}</option>`).join('');
+    rangZeigen();
+  };
+  const rangZeigen = () => { const rl = trRanglisten(rang.partien), t = TR_TABS[trLpRang.tab]; $('#trRang').innerHTML = trRangTabelle(t, rl[t[0] === 'hangman' ? 'hangman-' + t[1] : t[0]] || [], namen, null, true) + (() => { const n = rang.partien.filter(p => p.spiel === t[0] && (t[0] !== 'hangman' || p.info?.sprache === t[1])).length; return n ? `<p class="small">${n} ${t[0] === 'hangman' ? (n === 1 ? 'Runde' : 'Runden') : (n === 1 ? 'Partie' : 'Partien')} in Saison ${rang.saison}.</p>` : ''; })(); };
+  $('#trRk').onchange = e => { trLpRang.kl = e.target.value; store.set('zopamp-tr-lp', trLpRang); rangLaden(); };
+  $('#trRs').onchange = e => rangLaden(+e.target.value);
+  app.querySelectorAll('.tk-lp-rang [data-rtab]').forEach(b => b.onclick = () => { trLpRang.tab = +b.dataset.rtab; store.set('zopamp-tr-lp', trLpRang); app.querySelectorAll('.tk-lp-rang [data-rtab]').forEach(x => x.classList.toggle('on', x === b)); if (rang) rangZeigen(); });
+  $('#trReset').onclick = () => dialog(`<h2>Neue Saison starten?</h2><p>Die Rangliste der Klasse ${esc(trLpRang.kl)} beginnt wieder bei null. Die alte Saison bleibt gespeichert und du kannst sie oben bei «Saison» weiterhin ansehen.</p>`, async () => { await api.trSaisonNeu(trLpRang.kl); toast('Neue Saison gestartet'); rangLaden(); });
+  if (!fehlt) rangLaden(); else $('#trRang').innerHTML = '';
+  $('#trStart').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
+    store.set('zopamp-tr-start', { kl: f.kl.value, min: +f.min.value });
+    try { await api.trStarten(f.kl.value, +f.min.value); toast(`Taktikraum für Klasse ${f.kl.value} geöffnet`); viewTaktik(); }
+    catch (x) { b.disabled = false; toast(x.message); }
+  };
+  const live = cbEinzeln(async () => {
+    for (const sec of app.querySelectorAll('.tk-live')) {
+      try { const l = await api.trLage(sec.dataset.sid); if (!sec.isConnected) return; sec.innerHTML = trLivePanel(l, students, namen);
+        sec.querySelector('[data-ende]')?.addEventListener('click', () => dialog('<h2>Taktikraum schliessen?</h2><p>Laufende Partien dürfen noch 3 Minuten fertig gespielt werden.</p>', async () => { await api.trBeenden(l.session.id); toast('Taktikraum geschlossen'); }));
+      } catch (e) { sec.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+    }
+  });
+  if (aktiv.length) { await live(); clearInterval(lehrerTimer); lehrerTimer = setInterval(live, 4000); }
+}
+function trLivePanel(l, students, namen) {
+  const s = l.session, jetzt = new Date(l.now).getTime(), rest = new Date(s.ends_at) - jetzt, zu = rest <= 0;
+  const ks = students.filter(x => x.class_name === s.class_name), S = l.spiele;
+  const laufend = S.filter(g => g.status === 'laeuft'), offen = S.filter(g => g.status === 'offen'), fertig = S.filter(g => g.status === 'fertig').reverse();
+  const spielt = new Set(laufend.flatMap(g => g.players)), online = id => l.presence[id] && jetzt - new Date(l.presence[id]) < CB_ONLINE;
+  return `<div class="klasse-kopf"><h2>${zu ? 'Geschlossen' : '<span class="punkt-live" aria-hidden="true"></span>Offen'} · Klasse ${esc(s.class_name)}</h2>
+      <div class="row"><span class="cb-lp-uhr ${rest < 60000 ? 'knapp' : ''}">${zu ? 'Zeit abgelaufen' : mmss(rest)}</span>${zu ? '' : '<button class="btn" type="button" data-ende>Taktikraum schliessen</button>'}</div></div>
+    <div class="cb-lp-grid">
+      <div><h3>Im Raum · ${ks.filter(k => online(k.id)).length} von ${ks.length}</h3><div class="cb-leute klein">${ks.map(k => `<span class="cb-person ${online(k.id) ? 'on' : 'off'} ${spielt.has(k.id) ? 'duell' : ''}"><span class="cb-punkt"></span>${esc(namen(k.id))}</span>`).join('')}</div>
+        <h3>Laufende Partien · ${laufend.length}</h3>${laufend.length ? `<ul class="cb-ticker">${laufend.map(g => `<li>${trSpielIcon(g.spiel)} ${g.players.map(p => `<b>${esc(namen(p))}</b>`).join(' vs. ')} <span>${esc(trSpielName(g.spiel))} · ${g.n} ${g.spiel === 'schiffe' ? 'Schüsse' : 'Züge'}</span></li>`).join('')}</ul>` : '<p class="small">Keine.</p>'}
+        ${offen.length ? `<h3>Offene Herausforderungen</h3><ul class="cb-ticker">${offen.map(g => `<li>${trSpielIcon(g.spiel)} ${esc(namen(g.created_by))} → ${esc(namen(g.players.find(p => p !== g.created_by)))}</li>`).join('')}</ul>` : ''}
+      </div>
+      <div><h3>Ergebnisse · ${fertig.length}</h3>${fertig.length ? `<ul class="cb-ticker">${fertig.slice(0, 15).map(g => g.spiel === 'hangman' ? `<li>${TK().hangman.icon} <b>${esc(namen(g.players[0]))}</b> ${g.info?.woerter ?? 0} Wörter <span>${g.info?.sprache === 'fr' ? 'Français' : 'English'} ${esc((g.info?.unit || '').toUpperCase())}${['aufgabe', 'inaktiv'].includes(g.ergebnis) ? ' · abgebrochen' : ''}</span></li>`
+        : `<li>${trSpielIcon(g.spiel)} ${g.ergebnis === 'abgebrochen' ? `${g.players.map(p => esc(namen(p))).join(' – ')} <span>ohne Wertung</span>` : g.winner ? `🏆 <b>${esc(namen(g.winner))}</b> besiegt ${esc(namen(g.players.find(p => p !== g.winner)))} <span>${g.ergebnis === 'inaktiv' ? 'inaktiv' : g.ergebnis === 'aufgabe' ? 'aufgegeben' : ''}</span>` : `🤝 ${g.players.map(p => esc(namen(p))).join(' – ')}`}</li>`).join('')}</ul>` : '<p class="small">Noch keine.</p>'}</div>
+    </div>`;
 }
 
 /* ====================================================================
