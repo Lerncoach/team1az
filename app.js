@@ -576,7 +576,8 @@ let rausText = ''; try { rausText = sessionStorage.getItem('zopamp-raus') || '';
 const go = h => { if (location.hash.slice(1) === h) route(); else location.hash = h; };
 
 function marke() {
-  const t = user ? teamName(user.team) : 'Team 1 AZ · Team 2 CZ', logo = $('.logo');
+  const t = user ? teamName(user.team) : Object.values(TEAMS).join(' · '), logo = $('.logo');
+  if (logo) logo.classList.toggle('logo-alle', !user);
   if (logo && logo.lastChild?.nodeType === 3) logo.lastChild.textContent = t;
   document.title = `${t} – Lernplattform`;
 }
@@ -780,7 +781,7 @@ function reflexionBeobachten() {
   clearInterval(reflexTimer);
   if (user?.role !== 'student') return;
   if (!store.get('zopamp-login:' + user.id, null)) store.set('zopamp-login:' + user.id, new Date().toISOString());
-  reflexTimer = setInterval(pruefeReflexion, 15000);
+  reflexTimer = setInterval(pruefeReflexion, 17000);
   pruefeReflexion();
 }
 async function pruefeReflexion() {
@@ -2258,7 +2259,7 @@ const cbEinzeln = fn => { let laeuft = false; return async (...a) => { if (laeuf
 function combatBeobachten() {
   clearInterval(cbTimer);
   if (user?.role !== 'student' || !CB()) return;
-  cbTimer = setInterval(cbPruefen, 8000);
+  cbTimer = setInterval(cbPruefen, 10000);
   setTimeout(cbPruefen, 600);
 }
 const cbPruefen = cbEinzeln(async () => {
@@ -2286,7 +2287,7 @@ async function cbOeffnen(s) {
   /* Absagen, die schon vorher passiert sind, nicht nochmals melden */
   (cb.lage?.duels || []).forEach(d => cb.gesehen.add(d.id + d.status));
   cbZeige(cbJetzt() >= new Date(cb.s.ends_at) ? 'rangliste' : 'intro');
-  cb.poll = setInterval(cbTick, 3000);
+  cb.poll = setInterval(cbTick, 4000);
   cb.uhr = setInterval(cbUhr, 500);
 }
 function cbSchliessen(merken) {
@@ -2438,7 +2439,7 @@ function cbDuellStarten(d) {
   cb.duell.start = Math.max(cb.duell.start, cbJetzt() + 1500);
   cbDuellRender();
   cb.duell.erst = true;
-  cb.dpoll = setInterval(cbDuellPoll, 1500); cbDuellPoll();
+  cb.dpoll = setInterval(cbDuellPoll, 2000); cbDuellPoll();
   cb.dtick = setInterval(cbDuellTick, 100);
 }
 const cbDuellPoll = cbEinzeln(async () => {
@@ -2676,7 +2677,7 @@ async function viewCombat() {
       catch (e) { sec.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
     }
   });
-  if (aktiv.length) { await live(); clearInterval(lehrerTimer); lehrerTimer = setInterval(live, 4000); }
+  if (aktiv.length) { await live(); clearInterval(lehrerTimer); lehrerTimer = setInterval(live, 6000); }
 }
 function cbLivePanel(l, students, namen) {
   const s = l.session, jetzt = new Date(l.now).getTime(), rest = new Date(s.ends_at) - jetzt, vorbei = rest <= 0;
@@ -2738,7 +2739,7 @@ let trTimer = null, tr = null;
 function taktikBeobachten() {
   clearInterval(trTimer);
   if (user?.role !== 'student' || !TK()) return;
-  trTimer = setInterval(trPruefen, 8000);
+  trTimer = setInterval(trPruefen, 10000);
   setTimeout(trPruefen, 900);
 }
 const trPruefen = cbEinzeln(async () => {
@@ -2770,7 +2771,7 @@ async function trOeffnen(s, minimiert) {
   (tr.lage.spiele || []).forEach(g => tr.gesehen.add(g.id + g.status));
   trRangHolen();
   if (minimiert) trMinimieren(true); else { document.body.classList.add('cb-offen'); trZeige('intro'); }
-  tr.poll = setInterval(trTick, 3000);
+  tr.poll = setInterval(trTick, 4000);
   tr.uhr = setInterval(trUhr, 500);
 }
 function trSchliessen() {
@@ -2931,7 +2932,7 @@ async function trPartieStarten(pid) {
   tr.el.innerHTML = `${trKopf()}<div class="tk-partie"><div class="cb-warte gross"><span class="cb-spinner"></span>Die Partie wird geladen …</div></div>`;
   await trPartiePoll();
   if (!tr?.partie) return;
-  tr.ppoll = setInterval(trPartiePoll, 1500);
+  tr.ppoll = setInterval(trPartiePoll, 2000);
   tr.ptick = setInterval(trPartieTick, 250);
 }
 const trPartiePoll = cbEinzeln(async () => {
@@ -3225,7 +3226,7 @@ async function viewTaktik() {
       } catch (e) { sec.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
     }
   });
-  if (aktiv.length) { await live(); clearInterval(lehrerTimer); lehrerTimer = setInterval(live, 4000); }
+  if (aktiv.length) { await live(); clearInterval(lehrerTimer); lehrerTimer = setInterval(live, 6000); }
 }
 function trLivePanel(l, students, namen) {
   const s = l.session, jetzt = new Date(l.now).getTime(), rest = new Date(s.ends_at) - jetzt, zu = rest <= 0;
