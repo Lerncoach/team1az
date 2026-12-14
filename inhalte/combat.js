@@ -815,6 +815,209 @@ function maPotenzen(stufe, r) {
   return out.filter(Boolean);
 }
 
+/* ---------- Masseinheiten umrechnen und Grössen schätzen ---------- */
+/* Einheiten: Faktor zur Grundeinheit (m, g, ml, s, m²) */
+const EH = {
+  L: { mm: 0.001, cm: 0.01, dm: 0.1, m: 1, km: 1000 },
+  G: { mg: 0.001, g: 1, kg: 1000, t: 1e6 },
+  V: { ml: 1, cl: 10, dl: 100, l: 1000, hl: 100000 },
+  Z: { s: 1, min: 60, h: 3600, Tag: 86400, Woche: 604800 },
+  F: { 'mm²': 1e-6, 'cm²': 1e-4, 'dm²': 0.01, 'm²': 1, a: 100, ha: 10000, 'km²': 1e6 }
+};
+const EH_PL = { Tag: 'Tage', Woche: 'Wochen' };
+const ehName = (u, v) => (EH_PL[u] && Math.abs(v) !== 1 ? EH_PL[u] : u);
+const rund = x => Math.round(x * 1e6) / 1e6;
+const mit = (v, u) => `${fz(v)} ${ehName(u, v)}`;
+/* Paare [gross, klein] je Stufe */
+const EH_PAARE = {
+  easy: { L: [['cm', 'mm'], ['dm', 'cm'], ['m', 'dm'], ['m', 'cm'], ['km', 'm']], G: [['kg', 'g'], ['t', 'kg'], ['g', 'mg']] },
+  medium: {
+    L: [['km', 'm'], ['m', 'mm'], ['m', 'cm'], ['dm', 'mm'], ['cm', 'mm'], ['km', 'm']],
+    G: [['kg', 'g'], ['t', 'kg'], ['g', 'mg'], ['kg', 'g']],
+    V: [['l', 'dl'], ['l', 'cl'], ['l', 'ml'], ['dl', 'ml'], ['dl', 'cl'], ['hl', 'l']],
+    Z: [['h', 'min'], ['min', 's'], ['Tag', 'h'], ['Woche', 'Tag']]
+  },
+  hard: {
+    L: [['km', 'm'], ['m', 'mm'], ['km', 'cm'], ['dm', 'mm'], ['m', 'cm']],
+    G: [['kg', 'g'], ['t', 'kg'], ['kg', 'mg'], ['t', 'g']],
+    V: [['l', 'ml'], ['hl', 'l'], ['l', 'cl'], ['hl', 'dl'], ['dl', 'ml']],
+    Z: [['h', 'min'], ['min', 's'], ['Tag', 'h'], ['Woche', 'Tag'], ['h', 's'], ['Tag', 'min']],
+    F: [['m²', 'dm²'], ['dm²', 'cm²'], ['cm²', 'mm²'], ['m²', 'cm²'], ['a', 'm²'], ['ha', 'a'], ['ha', 'm²'], ['km²', 'ha']]
+  }
+};
+/* typische Fehler: falsche Zehnerpotenz, bei Zeit mit 100 statt 60 gerechnet */
+function ehFehler(a, kat, f) {
+  const l = [a * 10, a / 10, a * 100, a / 100, a * 1000, a / 1000];
+  if (kat === 'Z') l.unshift(a / f * 100, a * 100 / f, a / f * 10);
+  if (kat === 'F') l.unshift(a / 10, a * 10, a / 1000, a * 1000);
+  return l.map(rund).filter(x => x > 0 && x !== a && Math.abs(Math.round(x * 1000) - x * 1000) < 1e-6);
+}
+function ehUmrechnen(stufe, r, kat) {
+  const [gr, kl] = r.pick(EH_PAARE[stufe][kat]), f = rund(EH[kat][gr] / EH[kat][kl]), runter = r.ja(0.55);
+  let v;
+  if (stufe === 'easy') v = runter ? r.int(2, 9) * r.pick([1, 1, 10]) : 0;
+  else if (kat === 'Z') v = runter ? r.pick([1.5, 2.5, 0.5, 0.25, 0.75, 3, 4, 1.5, 2]) : 0;
+  else v = runter ? r.pick([r.int(2, 9) + r.pick([0.5, 0.2, 0.25, 0.8, 0.05]), r.int(1, 9) / 10, r.int(11, 99) / 10, r.int(2, 12)]) : 0;
+  if (kat === 'Z' && (gr === 'Woche' || (gr === 'Tag' && kl === 'min'))) v = runter ? r.pick([2, 3, 4, 1.5]) : 0;
+  if (runter) {
+    v = rund(v); const a = rund(v * f);
+    return zahlFrage(r, stufe, `**${mit(v, gr)}** = ? ${ehName(kl, a)}`, a, ehFehler(a, kat, f));
+  }
+  /* hinauf: kleine Einheit → grosse Einheit */
+  let g = stufe === 'easy' ? r.int(2, 9) * r.pick([1, 1, 10]) : (kat === 'Z' ? r.pick([2, 3, 1.5, 0.5, 4, 0.25]) : r.pick([r.int(2, 9) + 0.5, r.int(1, 9) / 10, r.int(2, 30), r.int(11, 99) / 10]));
+  if (kat === 'Z' && gr === 'Woche') g = r.pick([2, 3, 4, 5]);
+  g = rund(g); const k = rund(g * f);
+  return zahlFrage(r, stufe, `**${mit(k, kl)}** = ? ${ehName(gr, g)}`, g, ehFehler(g, kat, f));
+}
+/* Hardcore: gemischte Angaben wie 2 h 15 min oder 1 kg 50 g */
+const EH_GEMISCHT = [
+  ['m', 'cm', 'cm', () => [1, 9], () => [5, 95]], ['km', 'm', 'm', () => [1, 9], () => [20, 950]], ['kg', 'g', 'g', () => [1, 9], () => [5, 950]],
+  ['h', 'min', 'min', () => [1, 5], () => [5, 55]], ['Tag', 'h', 'h', () => [1, 4], () => [2, 23]], ['l', 'dl', 'dl', () => [1, 9], () => [1, 9]],
+  ['min', 's', 's', () => [1, 9], () => [5, 55]], ['t', 'kg', 'kg', () => [1, 9], () => [20, 950]], ['m²', 'dm²', 'dm²', () => [1, 9], () => [5, 95]], ['ha', 'a', 'a', () => [1, 9], () => [5, 95]]
+];
+function ehGemischt(stufe, r) {
+  const [gr, kl, ziel, bg, bk] = r.pick(EH_GEMISCHT), kat = Object.keys(EH).find(k => EH[k][gr] && EH[k][kl]);
+  const x = r.int(...bg()), y = r.int(...bk()), f = rund(EH[kat][gr] / EH[kat][kl]), a = x * f + y;
+  return zahlFrage(r, stufe, `**${mit(x, gr)} ${mit(y, kl)}** = ? ${ziel}`, a, [x * 10 + y, x * 100 + y, x + y, x * f * 10 + y]);
+}
+/* Vergleichen: Was ist mehr? */
+function ehVergleich(stufe, r, kat) {
+  const [gr, kl] = r.pick(EH_PAARE[stufe === 'hard' ? 'medium' : stufe][kat] || EH_PAARE.medium[kat]), f = EH[kat][gr] / EH[kat][kl];
+  const v = stufe === 'easy' ? r.int(1, 5) : r.pick([0.5, 1.5, 2.5, 0.25, 0.75, 1.2]), echt = rund(v * f), w = rund(echt * r.pick([0.8, 0.9, 1.1, 1.25, 0.6, 1.5]));
+  const A = mit(v, gr), B = mit(Math.round(w), kl), Bw = Math.round(w);
+  const frage = { L: 'Was ist **länger**?', G: 'Was ist **schwerer**?', V: 'Wo hat **mehr** Platz?', Z: 'Was dauert **länger**?', F: 'Welche Fläche ist **grösser**?' }[kat];
+  if (Bw === echt) return null;
+  const a = echt > Bw ? A : B;
+  return W(r, frage.replace('?', `: ${A} oder ${B}?`), a, [echt > Bw ? B : A, 'beide gleich'], 3);
+}
+
+/* ---------- Schätzen: Silhouetten im Vergleich zu einer Person (1,60 m) ---------- */
+const SF = '#ef5a2b', SP = '#58a6ff', SB = '#0b0b0b';
+const SZ = {
+  person: { w: 0.5, h: 1.6, d: `<circle cx=".25" cy=".12" r=".1" fill="${SP}"/><path fill="${SP}" d="M.12 .26Q.25 .22 .38 .26L.46 .76L.40 .77L.35 .42L.35 .86L.33 1.6L.26 1.6L.25 .98L.24 1.6L.17 1.6L.15 .86L.15 .42L.10 .77L.04 .76Z"/>` },
+  giraffe: { w: 3.2, h: 5.2, d: `<ellipse cx="1.4" cy="2.7" rx="1" ry=".55"/><path d="M.6 2.8h.16v2.4H.6zM.95 2.9h.16v2.3H.95zM1.75 2.9h.16v2.3h-.16zM2.1 2.8h.16v2.4H2.1zM1.9 2.5L2.5 .5L2.85 .55L2.35 2.7Z"/><ellipse cx="2.85" cy=".55" rx=".42" ry=".2"/><path d="M2.6 .4L2.55 .05h.07L2.7 .38M2.85 .38L2.85 .02h.07L2.95 .38M.45 2.6L.15 3.6" stroke="${SF}" stroke-width=".07"/>` },
+  elefant: { w: 5.6, h: 3.2, d: `<ellipse cx="2.5" cy="1.55" rx="1.95" ry="1.15"/><path d="M.9 2h.6v1.2H.9zM1.7 2.1h.55v1.1H1.7zM3.0 2.1h.55v1.1H3.0zM3.7 2h.6v1.2h-.6z"/><circle cx="4.5" cy="1.25" r=".78"/><path d="M5.05 1.55Q5.3 2.2 5.25 3.05L5.0 3.05Q5.0 2.3 4.8 1.8Z"/><ellipse cx="4.15" cy="1.3" rx=".5" ry=".68" fill="#d4471d"/><path d="M.6 1.4L.15 2.4" stroke="${SF}" stroke-width=".08"/>` },
+  auto: { w: 4.3, h: 1.45, d: `<path d="M0 1.2V.8Q.1 .62 .7 .58L1.25 .55L1.7 .1H3.0L3.6 .55L4.15 .63Q4.3 .7 4.3 .95V1.2Z"/><path fill="${SB}" d="M1.85 .2H2.4V.53H1.55ZM2.5 .2H2.95L3.35 .53H2.5Z"/><circle cx=".95" cy="1.17" r=".28" fill="${SB}" stroke="${SF}" stroke-width=".09"/><circle cx="3.4" cy="1.17" r=".28" fill="${SB}" stroke="${SF}" stroke-width=".09"/>` },
+  bus: { w: 12, h: 3.1, d: `<rect x="0" y=".1" width="12" height="2.65" rx=".25"/><path fill="${SB}" d="M.5 .45h1.5v1h-1.5zM2.3 .45h1.5v1h-1.5zM4.1 .45h1.5v1h-1.5zM5.9 .45h1.5v1h-1.5zM7.7 .45h1.5v1h-1.5zM9.5 .45h1.5v1h-1.5zM11.3 .45h.6v1.9h-.6z"/><circle cx="2" cy="2.75" r=".45" fill="${SB}" stroke="${SF}" stroke-width=".12"/><circle cx="9.6" cy="2.75" r=".45" fill="${SB}" stroke="${SF}" stroke-width=".12"/>` },
+  tuer: { w: 1.0, h: 2.05, d: `<rect x="0" y="0" width="1" height="2.05"/><rect x=".1" y=".1" width=".8" height="1.95" fill="#d4471d"/><circle cx=".78" cy="1.05" r=".05" fill="${SB}"/>` },
+  hund: { w: 0.95, h: 0.62, d: `<ellipse cx=".45" cy=".3" rx=".3" ry=".13"/><path d="M.2 .35h.06v.27H.2zM.3 .36h.06v.26H.3zM.56 .36h.06v.26h-.06zM.65 .35h.06v.27h-.06zM.68 .25L.78 .1L.86 .14L.8 .3Z"/><ellipse cx=".85" cy=".1" rx=".1" ry=".07"/><path d="M.8 .06L.78 .0L.84 .04ZM.16 .26L.02 .12" stroke="${SF}" stroke-width=".035"/>` },
+  apfel: { w: 0.09, h: 0.1, d: `<circle cx=".045" cy=".057" r=".043"/><path d="M.045 .015L.05 .0" stroke="${SF}" stroke-width=".008"/>` },
+  velo: { w: 1.75, h: 1.05, d: `<g fill="none" stroke="${SF}" stroke-width=".05"><circle cx=".36" cy=".69" r=".34"/><circle cx="1.39" cy=".69" r=".34"/><path d="M.36 .69L.75 .69L1.2 .3L.62 .3L.75 .69M.62 .3L.58 .18M1.2 .3L1.39 .69M1.2 .3L1.15 .1L1.3 .08"/></g><path d="M.48 .14h.22v.06h-.22z"/>` },
+  haus: { w: 9, h: 10, d: `<path d="M.5 4.5L4.5 0L8.5 4.5Z"/><rect x="1" y="4.4" width="7" height="5.6"/><path fill="${SB}" d="M3.9 7.6h1.2V10H3.9zM1.7 5.2h1.3v1.2H1.7zM6 5.2h1.3v1.2H6zM1.7 7.6h1.3v1.2H1.7zM6 7.6h1.3v1.2H6z"/>` },
+  baum: { w: 11, h: 22, d: `<rect x="4.9" y="12" width="1.2" height="10"/><ellipse cx="5.5" cy="8" rx="5.2" ry="8"/>` },
+  pferd: { w: 2.5, h: 2.3, d: `<ellipse cx="1.15" cy="1.15" rx=".85" ry=".38"/><path d="M.45 1.3h.12v1H.45zM.65 1.35h.12v.95H.65zM1.5 1.35h.12v.95H1.5zM1.7 1.3h.12v1H1.7zM1.65 1.0L2.05 .2L2.35 .3L1.95 1.15Z"/><path d="M2.05 .2L2.5 .55L2.42 .68L2.1 .5Z"/><path d="M.3 1.0Q.1 1.4 .15 1.8" stroke="${SF}" stroke-width=".1" fill="none"/>` },
+  kuh: { w: 2.5, h: 1.5, d: `<rect x=".3" y=".4" width="1.7" height=".7" rx=".2"/><path d="M.4 1h.15v.5H.4zM.65 1h.15v.5H.65zM1.55 1h.15v.5h-.15zM1.8 1h.15v.5H1.8z"/><path d="M1.95 .45L2.45 .5L2.4 .85L2.0 .8Z"/><path d="M2.05 .45L2.0 .3M2.3 .48L2.35 .32M.3 .5Q.15 .8 .18 1.1" stroke="${SF}" stroke-width=".05" fill="none"/>` },
+  wal: { w: 28, h: 4.5, d: `<path d="M0 2.6Q2 .5 9 .7Q20 1 24 2.2L27.5 .6L27 2.6L28 4.3L24 3Q18 4.5 8 4.3Q1 4 0 2.6Z"/><circle cx="3.2" cy="2.5" r=".25" fill="${SB}"/>` },
+  wanne: { w: 1.7, h: 0.62, d: `<path d="M0 .05H1.7Q1.68 .5 1.35 .5H.35Q.02 .5 0 .05Z"/><path d="M.3 .5h.08v.12H.3zM1.32 .5h.08v.12h-.08z"/>` },
+  eimer: { w: 0.3, h: 0.36, d: `<path d="M0 .1H.3L.26 .36H.04Z"/><path d="M.02 .1Q.15 -.08 .28 .1" stroke="${SF}" stroke-width=".015" fill="none"/>` },
+  flasche: { w: 0.09, h: 0.32, d: `<path d="M.03 0h.03v.05Q.09 .09 .09 .14V.32H0V.14Q0 .09 .03 .05Z"/>` },
+  dose: { w: 0.066, h: 0.115, d: `<rect x="0" y="0" width=".066" height=".115" rx=".008"/>` },
+  tank: { w: 11, h: 3.6, d: `<rect x="3" y=".6" width="8" height="2.4" rx="1.1"/><path d="M0 1h2.6v2.1H0z"/><path fill="${SB}" d="M.2 1.2h1.4v.7H.2z"/><circle cx="1.2" cy="3.1" r=".45" fill="${SB}" stroke="${SF}" stroke-width=".12"/><circle cx="7" cy="3.1" r=".45" fill="${SB}" stroke="${SF}" stroke-width=".12"/><circle cx="9.5" cy="3.1" r=".45" fill="${SB}" stroke="${SF}" stroke-width=".12"/>` }
+};
+/* Szene: Person und Objekt nebeneinander auf dem Boden, massstabsgetreu */
+function szene(id) {
+  const o = SZ[id], p = SZ.person, W0 = 320, H0 = 170, boden = 152, luft = 0.35;
+  const s = Math.min(125 / Math.max(o.h, p.h), 290 / (p.w + o.w + luft + Math.max(0.3, o.w * 0.15)));
+  const breite = (p.w + luft + o.w) * s, x0 = (W0 - breite) / 2;
+  const g = (k, x) => `<g transform="translate(${(x).toFixed(2)} ${(boden - k.h * s).toFixed(2)}) scale(${s.toFixed(4)})" fill="${SF}">${k.d}</g>`;
+  return `<svg viewBox="0 0 ${W0} ${H0}" width="${W0}" height="${H0}" role="img" aria-label="Grösse schätzen">${g(p, x0)}${g(o, x0 + (p.w + luft) * s)}<path d="M8 ${boden + 1}H${W0 - 8}" stroke="${SP}" stroke-width="3"/></svg>`;
+}
+/* Pool im Querschnitt: Person steht am Rand */
+function poolSzene(lang, tief) {
+  const W0 = 320, H0 = 170, boden = 70, p = SZ.person, s = Math.min(270 / (lang + p.w + 0.6), 90 / tief, 60 / p.h);
+  const x0 = (W0 - (lang + p.w + 0.6) * s) / 2, xp = x0, xb = x0 + (p.w + 0.6) * s, bw = lang * s, bt = tief * s;
+  return `<svg viewBox="0 0 ${W0} ${H0}" width="${W0}" height="${H0}" role="img" aria-label="Pool">
+<g transform="translate(${xp.toFixed(2)} ${(boden - p.h * s).toFixed(2)}) scale(${s.toFixed(4)})">${p.d}</g>
+<path d="M8 ${boden}H${xb.toFixed(1)}V${(boden + bt).toFixed(1)}H${(xb + bw).toFixed(1)}V${boden}H${W0 - 8}" stroke="${SP}" stroke-width="3" fill="none"/>
+<rect x="${(xb + 1.5).toFixed(1)}" y="${(boden + 0.12 * s).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${(bt - 0.12 * s - 1.5).toFixed(1)}" fill="${SF}" opacity=".85"/></svg>`;
+}
+/* Fläche von oben: Person (von oben) bzw. Auto als Vergleich */
+function obenSzene(l, b, art) {
+  const W0 = 320, H0 = 170, ref = l > 20 ? { w: 4.3, h: 1.8, auto: true } : { w: 0.5, h: 0.3 };
+  const s = Math.min(230 / l, 140 / b), x = 15, y = (H0 - b * s) / 2;
+  const lin = { pingpong: `<path d="M${x + l * s / 2} ${y}V${y + b * s}M${x} ${y + b * s / 2}H${x + l * s}" stroke="#fff" stroke-width="1.5"/>`,
+    fussball: `<path d="M${x + l * s / 2} ${y}V${y + b * s}" stroke="#fff" stroke-width="1.2"/><circle cx="${x + l * s / 2}" cy="${y + b * s / 2}" r="${9.15 * s}" stroke="#fff" stroke-width="1.2" fill="none"/><path d="M${x} ${y + b * s / 2 - 20.2 * s}h${16.5 * s}v${40.3 * s}h${-16.5 * s}M${x + l * s} ${y + b * s / 2 - 20.2 * s}h${-16.5 * s}v${40.3 * s}h${16.5 * s}" stroke="#fff" stroke-width="1.2" fill="none"/>`,
+    tennis: `<path d="M${x + l * s / 2} ${y}V${y + b * s}M${x} ${y + 1.37 * s}H${x + l * s}M${x} ${y + (b - 1.37) * s}H${x + l * s}M${x + 5.49 * s} ${y + 1.37 * s}V${y + (b - 1.37) * s}M${x + (l - 5.49) * s} ${y + 1.37 * s}V${y + (b - 1.37) * s}M${x + 5.49 * s} ${y + b * s / 2}H${x + (l - 5.49) * s}" stroke="#fff" stroke-width="1"/>`,
+    bett: `<rect x="${x + 0.1 * s}" y="${y + 0.15 * s}" width="${0.45 * s}" height="${(b - 0.3) * s}" rx="4" fill="#fff" opacity=".7"/>`,
+    zimmer: `<path d="M${x + l * s * 0.15} ${y + b * s * 0.25}h${l * s * 0.7}M${x + l * s * 0.15} ${y + b * s * 0.5}h${l * s * 0.7}M${x + l * s * 0.15} ${y + b * s * 0.75}h${l * s * 0.7}" stroke="${SB}" stroke-width="${Math.max(2, 0.6 * s)}" stroke-dasharray="${1.2 * s} ${0.6 * s}"/>`,
+    parkplatz: `<path d="M${x + 0.6 * s} ${y + b * s / 2}h${(l - 1.2) * s}" stroke="#fff" stroke-width="1.5" stroke-dasharray="6 5"/>` }[art] || '';
+  const rx = x + l * s + 14, ry = H0 / 2;
+  const refSvg = ref.auto
+    ? `<rect x="${rx}" y="${ry - ref.h * s / 2}" width="${Math.max(3, ref.w * s)}" height="${Math.max(1.6, ref.h * s)}" fill="${SP}"/><text x="${rx}" y="${ry + Math.max(1.6, ref.h * s) / 2 + 12}" fill="${SP}" font-size="11">Auto</text>`
+    : `<ellipse cx="${rx + ref.w * s / 2}" cy="${ry}" rx="${ref.w * s / 2}" ry="${ref.h * s / 2}" fill="${SP}"/><circle cx="${rx + ref.w * s / 2}" cy="${ry}" r="${0.1 * s}" fill="#2b6fc2"/>`;
+  return `<svg viewBox="0 0 ${W0} ${H0}" width="${W0}" height="${H0}" role="img" aria-label="Fläche von oben"><rect x="${x}" y="${y}" width="${l * s}" height="${b * s}" fill="${SF}"/>${lin}${refSvg}</svg>`;
+}
+/* Werte runden und mit passender Einheit schreiben */
+const sig2 = v => { const e = Math.floor(Math.log10(v)) - 1, m = 10 ** e; return Math.round(Math.round(v / m) * m * 1e6) / 1e6; };
+function schaetzText(v, art) {
+  v = sig2(v);
+  if (art === 'L') return v < 0.01 ? mit(rund(v * 1000), 'mm') : v < 1 ? mit(rund(v * 100), 'cm') : v < 1000 ? mit(v, 'm') : mit(rund(v / 1000), 'km');
+  if (art === 'G') return v < 1 ? mit(rund(v * 1000), 'g') : v < 1000 ? mit(v, 'kg') : mit(rund(v / 1000), 't');
+  if (art === 'V') return v < 0.1 ? mit(rund(v * 1000), 'ml') : v < 1 ? mit(rund(v * 10), 'dl') : mit(v, 'l');
+  if (art === 'F') return v < 1 ? mit(rund(v * 100), 'dm²') : mit(v, 'm²');
+  if (art === 'Z') return v < 1 ? mit(rund(v * 60), 's') : v < 120 ? mit(v, 'min') : v < 2880 ? mit(Math.round(v / 30) / 2, 'h') : mit(Math.round(v / 144) / 10, 'Tag');
+  return fz(v);
+}
+function schaetzOpts(r, stufe, v, art) {
+  const reihe = stufe === 'hard' ? [0.25, 0.5, 1, 2, 4] : [0.01, 0.1, 1, 10, 100];
+  const n = ANZ[stufe] || 4, i = reihe.indexOf(1), start = stufe === 'easy' ? i - 1 : Math.max(0, Math.min(reihe.length - n, i - r.int(1, 2)));
+  const a = schaetzText(v, art), l = reihe.slice(start, start + n).filter(m => m !== 1).map(m => schaetzText(v * m, art));
+  return { a, falsch: l };
+}
+/* [Art, Objekt, Frage, Wert in Grundeinheit (m, kg, l, m², min)] */
+const SCHAETZ = [
+  ['L', 'giraffe', 'Wie **hoch** ist die Giraffe etwa?', 5], ['L', 'tuer', 'Wie **hoch** ist die Tür etwa?', 2], ['L', 'auto', 'Wie **lang** ist das Auto etwa?', 4.3],
+  ['L', 'bus', 'Wie **lang** ist der Bus etwa?', 12], ['L', 'haus', 'Wie **hoch** ist das Haus etwa?', 10], ['L', 'baum', 'Wie **hoch** ist der Baum etwa?', 22],
+  ['L', 'wal', 'Wie **lang** ist der Blauwal etwa?', 28], ['L', 'hund', 'Wie **hoch** ist der Hund etwa?', 0.6], ['L', 'velo', 'Wie **lang** ist das Velo etwa?', 1.75],
+  ['L', 'elefant', 'Wie **hoch** ist der Elefant etwa?', 3.2], ['L', 'apfel', 'Wie **breit** ist der Apfel etwa?', 0.09],
+  ['L', 'kuh', 'Wie **lang** ist die Kuh etwa?', 2.5], ['L', 'pferd', 'Wie **lang** ist das Pferd etwa?', 2.5], ['L', 'wanne', 'Wie **lang** ist die Badewanne etwa?', 1.7],
+  ['L', 'tank', 'Wie **lang** ist der Tankwagen etwa?', 11], ['L', 'flasche', 'Wie **hoch** ist die Flasche etwa?', 0.32], ['L', 'eimer', 'Wie **hoch** ist der Eimer etwa?', 0.36],
+  ['L', 'dose', 'Wie **hoch** ist die Getränkedose etwa?', 0.115], ['L', 'elefant', 'Wie **lang** ist der Elefant etwa?', 5.6], ['L', 'tuer', 'Wie **breit** ist die Tür etwa?', 1],
+  ['G', 'elefant', 'Wie **schwer** ist der Elefant etwa?', 5000], ['G', 'auto', 'Wie **schwer** ist das Auto etwa?', 1500], ['G', 'hund', 'Wie **schwer** ist der Hund etwa?', 30],
+  ['G', 'apfel', 'Wie **schwer** ist der Apfel etwa?', 0.15], ['G', 'velo', 'Wie **schwer** ist das Velo etwa?', 15], ['G', 'pferd', 'Wie **schwer** ist das Pferd etwa?', 500],
+  ['G', 'kuh', 'Wie **schwer** ist die Kuh etwa?', 700], ['G', 'bus', 'Wie **schwer** ist der Bus etwa?', 12000], ['G', 'giraffe', 'Wie **schwer** ist die Giraffe etwa?', 1000],
+  ['V', 'wanne', 'Wie viel Wasser passt etwa in die **Badewanne**?', 150], ['V', 'eimer', 'Wie viel Wasser passt etwa in den **Eimer**?', 10],
+  ['V', 'flasche', 'Wie viel passt etwa in die **Flasche**?', 1.5], ['V', 'dose', 'Wie viel passt etwa in die **Getränkedose**?', 0.33], ['V', 'tank', 'Wie viel Benzin passt etwa in den **Tankwagen**?', 30000],
+  ['V', 'pool'], ['V', 'pool'],
+  ['Z', null, 'Wie lange brauchst du etwa, um **1 km zu Fuss** zu gehen?', 12], ['Z', null, 'Wie lange dauert ein **Fussballspiel** ohne Pause?', 90],
+  ['Z', null, 'Wie lange dauert ein **Lied** im Radio etwa?', 3.5], ['Z', null, 'Wie lange solltest du etwa **Zähne putzen**?', 3],
+  ['Z', null, 'Wie lange fährt man etwa mit dem **Velo 10 km**?', 40], ['Z', null, 'Wie lange dauert es etwa, bis eine **Badewanne voll** ist?', 10],
+  ['Z', null, 'Wie lange dauert ein **Flug von Zürich nach New York** etwa?', 540], ['Z', null, 'Wie lange braucht man etwa, um **100 m** zu sprinten?', 0.25],
+  ['F', 'pingpong', 'Wie gross ist der **Tischtennistisch** etwa?', 4.2, 2.74, 1.525], ['F', 'bett', 'Wie gross ist das **Bett** etwa?', 2, 2, 1],
+  ['F', 'zimmer', 'Wie gross ist das **Klassenzimmer** etwa?', 70, 10, 7], ['F', 'parkplatz', 'Wie gross ist der **Parkplatz** etwa?', 12.5, 5, 2.5],
+  ['F', 'tennis', 'Wie gross ist der **Tennisplatz** etwa?', 260, 23.8, 10.97], ['F', 'fussball', 'Wie gross ist das **Fussballfeld** etwa?', 7000, 105, 68]
+];
+function ehSchaetzen(stufe, r) {
+  const arten = { easy: ['L'], medium: ['L'], hard: ['L', 'L', 'F'] }[stufe]; /* nur Grössen: Längen, bei Hardcore auch Flächen */
+  const art = r.pick(arten), it = r.pick(SCHAETZ.filter(x => x[0] === art));
+  let f = it[2], v = it[3], svg, sub = 'Zum Vergleich: Die Person ist **1,60 m** gross.';
+  if (it[1] === 'pool') {
+    const lang = r.pick([8, 10, 12, 15, 25]), breit = { 8: 4, 10: 5, 12: 6, 15: 6, 25: 10 }[lang], tief = r.pick([1.2, 1.5, 2]);
+    v = lang * breit * tief * 1000; svg = poolSzene(lang, tief);
+    f = `Der Pool ist **${lang} m lang** und **${breit} m breit**. Wie viel Wasser ist etwa darin?`; sub = 'Schätze die Tiefe – die Person ist 1,60 m gross.';
+  } else if (art === 'F') { svg = obenSzene(it[4], it[5], it[1]); sub = it[4] > 20 ? 'Von oben gesehen. Das blaue Rechteck ist ein **Auto** (etwa 4 m × 2 m).' : 'Von oben gesehen. Blau: eine **Person** von oben.'; }
+  else if (art === 'Z') { svg = undefined; sub = undefined; }
+  else svg = szene(it[1]);
+  const o = schaetzOpts(r, stufe, v, art);
+  const q = W(r, f, o.a, o.falsch, ANZ[stufe] || 4, { svg, sub, erkl: `Richtig ist etwa **${o.a}**.` });
+  if (!q) return null;
+  if (!svg) delete q.svg; if (!sub) delete q.sub;
+  return q;
+}
+function maEinheiten(stufe, r) {
+  const out = [], kats = { easy: ['L', 'G'], medium: ['L', 'G', 'V', 'Z'], hard: ['L', 'G', 'V', 'Z', 'F'] }[stufe];
+  for (let i = 0; out.length < N_FRAGEN && i < 200; i++) {
+    const k = i % 4, kat = kats[(i + Math.floor(i / 4)) % kats.length];
+    let q;
+    if (k === 3) q = ehSchaetzen(stufe, r);
+    else if (stufe === 'hard' && k === 2 && r.ja(0.6)) q = ehGemischt(stufe, r);
+    else if (stufe !== 'hard' && k === 2 && r.ja(0.5)) q = ehVergleich(stufe, r, kat);
+    else q = ehUmrechnen(stufe, r, kat);
+    if (q) out.push(q);
+  }
+  return out;
+}
+
 /* =====================================================================
    Liste der Kompetenzen
    ===================================================================== */
@@ -837,7 +1040,7 @@ const LISTE = [
     K(`fr-u${u}-voc`, 'franzoesisch', `Unité ${u} · Vocabulaire`, vocabGen('franzoesisch', `u${u}`, 'fr'), `Unité ${u}`)
   ]),
   K('ma-kopf', 'mathe', 'Kopfrechnen', maKopf), K('ma-koerper', 'mathe', 'Körper', maKoerper), K('ma-koord', 'mathe', 'Koordinaten', maKoord),
-  K('ma-terme', 'mathe', 'Terme und Gleichungen', maTerme), K('ma-potenzen', 'mathe', 'Potenzen', maPotenzen)
+  K('ma-einheiten', 'mathe', 'Masseinheiten und Schätzen', maEinheiten), K('ma-terme', 'mathe', 'Terme und Gleichungen', maTerme), K('ma-potenzen', 'mathe', 'Potenzen', maPotenzen)
 ];
 const GRAMMATIK_INFO = {
   'de-verben': 'Easy: Zeitform erkennen · Medium: richtige Form unter typischen Fehlern wählen (alle 6 Zeitformen) · Hardcore: Verb selbst in die Zeitform setzen',
@@ -848,6 +1051,7 @@ const GRAMMATIK_INFO = {
   'ma-kopf': 'Easy: Einmaleins, + und − bis 100 · Medium: grössere Zahlen, Dezimalzahlen, Prozente, Punkt vor Strich · Hardcore: selbst rechnen, negative Zahlen',
   'ma-koerper': 'Easy: Körper erkennen · Medium: Ecken/Kanten/Flächen, Volumen, Oberfläche, Einheiten · Hardcore: Prismen und Pyramiden, Umrechnungen',
   'ma-koord': 'Easy: Punkte im 1. Quadranten ablesen · Medium: alle Quadranten, Spiegeln · Hardcore: Koordinaten eintippen, Spiegeln, Verschieben',
+  'ma-einheiten': 'Easy: Länge und Gewicht · Medium: zusätzlich Volumen und Zeit, Dezimalzahlen · Hardcore: zusätzlich Fläche, gemischte Angaben (2 h 15 min), selbst tippen · Dazu Schätzfragen zur Grösse mit Bildern im Vergleich zu einer Person (Hardcore auch Flächen)',
   'ma-terme': 'Easy: einfache Gleichungen, gleichartige Terme · Medium: Klammern, typische Fehler · Hardcore: Gleichungen mit x auf beiden Seiten, Terme vereinfachen',
   'ma-potenzen': 'Easy: Quadrat- und Kubikzahlen, Zehnerpotenzen · Medium: negative Basis, Dezimalzahlen, typische Fehler · Hardcore: selbst berechnen und schreiben',
   'en-u3-comp': 'comparative and superlative, -er/-est, more/most, good/bad/far', 'en-u4-num': 'numbers, years, decimals', 'en-u5-pc': 'present continuous vs. present simple, signal words, state verbs', 'en-u7-who': 'subject and object questions with who'
