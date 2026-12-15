@@ -143,10 +143,33 @@ function demoApi() {
     const beenden = (g, x) => Object.assign(g, { status: 'fertig', ended_at: iso(jetzt()), ...x });
     const aktivSetzen = g => { g.aktiv = { ...g.aktiv, [sess()]: iso(jetzt()) }; };
     const kurz = g => { const { zuege, aktiv, bereit, remis, ...r } = g; return { ...r, n: zuege.length }; };
+    /* Size It Up zu zweit: Runden weiterschalten (gleich wie tr_size_weiter in supabase/11) */
+    const sizeWeiter = g => {
+      if (g.spiel !== 'size' || g.status !== 'laeuft') return g;
+      const pz = f => f > 0 ? Math.round(100 * Math.min(f, 1 / f)) : 0;
+      while (g.am_zug < 7) {
+        const r = g.am_zug, frist = new Date(g.letzte_aktion).getTime() + 21500, tip = g.players.map(p => (T().geheim[g.id + '|' + p] || {})[r] ?? null);
+        if (!(tip[0] != null && tip[1] != null) && jetzt() <= frist) break;
+        const zu = Math.min(jetzt(), frist);
+        g.zuege.push({ r, f: tip }); g.am_zug = r + 1; g.letzte_aktion = iso(zu + 6000);
+        if (r >= 1) {
+          const m = [0, 1].map(i => tip[i] == null && g.zuege[r - 1].f[i] == null);
+          if (m[0] && m[1]) { beenden(g, { ergebnis: 'abgebrochen' }); return g; }
+          if (m[0] || m[1]) { const v = m[0] ? 0 : 1; beenden(g, { ergebnis: 'inaktiv', winner: g.players[1 - v], verlierer: g.players[v] }); return g; }
+        }
+      }
+      if (g.am_zug >= 7) {
+        const s = [0, 0], sum = [0, 0];
+        g.zuege.forEach(z => { const p = z.f.map(pz); if (p[0] > p[1]) s[0]++; else if (p[1] > p[0]) s[1]++; sum[0] += p[0]; sum[1] += p[1]; });
+        const info = { siege: s, prozent: sum.map(x => Math.round(x / 7)) }, w = s[0] !== s[1] ? (s[0] > s[1] ? 0 : 1) : sum[0] !== sum[1] ? (sum[0] > sum[1] ? 0 : 1) : -1;
+        beenden(g, w < 0 ? { ergebnis: 'remis', info } : { ergebnis: 'sieg', winner: g.players[w], verlierer: g.players[1 - w], info });
+      }
+      return g;
+    };
     return {
-      async trStarten(kl, min) { frisch(); nurLehrer(); const t = jetzt();
+      async trStarten(kl, min, spiel = 'alle') { frisch(); nurLehrer(); const t = jetzt();
         T().sessions.forEach(s => { if (s.team === team() && s.class_name === kl && new Date(s.ends_at) > t) s.ends_at = iso(t); });
-        const s = { id: 'ts' + t, team: team(), class_name: kl, started_at: iso(t), ends_at: iso(t + Math.min(30, Math.max(5, min)) * 60e3), created_by: sess() };
+        const s = { id: 'ts' + t, team: team(), class_name: kl, started_at: iso(t), ends_at: iso(t + Math.min(30, Math.max(5, min)) * 60e3), created_by: sess(), spiel: spiel || 'alle' };
         T().sessions.push(s); save(); return kopie(s); },
       async trBeenden(sid) { frisch(); nurLehrer(); const s = sitzung(sid); if (new Date(s.ends_at) > jetzt()) s.ends_at = iso(jetzt()); save(); },
       async trSessions() { frisch(); nurLehrer(); return kopie(T().sessions.filter(imTeam).sort((a, b) => b.started_at.localeCompare(a.started_at))); },
@@ -157,6 +180,7 @@ function demoApi() {
         if (u.role === 'student' && t < new Date(s.ends_at).getTime() + 10 * 60e3) T().presence[sid + '|' + u.id] = iso(t);
         T().spiele.filter(g => g.session_id === sid && g.status === 'offen' && (t - new Date(g.created_at) > 45e3 || t > new Date(s.ends_at))).forEach(g => Object.assign(g, { status: 'zurueck', decided_at: iso(t) }));
         T().spiele.filter(g => g.session_id === sid && g.status === 'laeuft' && t > new Date(s.ends_at).getTime() + 180e3).forEach(g => beenden(g, { ergebnis: 'abgebrochen' }));
+        T().spiele.filter(g => g.session_id === sid && g.spiel === 'size' && g.status === 'laeuft').forEach(sizeWeiter);
         save();
         const pres = {}; for (const [k, v] of Object.entries(T().presence)) { const [a, b] = k.split('|'); if (a === sid) pres[b] = v; }
         return kopie({ now: iso(t), session: s, sperre: sperreBis(u.id), spiele: T().spiele.filter(g => g.session_id === sid).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(kurz), presence: pres }); },
@@ -166,7 +190,8 @@ function demoApi() {
       async trEinladen(sid, gegner, sp) { frisch(); const s = sitzung(sid), u = me(), t = jetzt();
         if (u.role !== 'student') throw new Error('Nur Schülerinnen und Schüler können herausfordern.');
         if (t >= new Date(s.ends_at)) throw new Error('Der Taktikraum ist geschlossen.');
-        if (!['vier', 'muehle', 'schach', 'schiffe'].includes(sp)) throw new Error('Unbekanntes Spiel.');
+        if (!['vier', 'muehle', 'schach', 'schiffe', 'size'].includes(sp)) throw new Error('Unbekanntes Spiel.');
+        if (!['alle', sp].includes(s.spiel || 'alle')) throw new Error('Dieses Spiel ist im Moment nicht freigegeben.');
         if (gegner === u.id || !db.users.some(x => x.id === gegner && x.role === 'student' && x.team === u.team && x.class_name === u.class_name)) throw new Error('Nur Personen aus deiner Klasse.');
         if (sperreBis(u.id)) throw new Error('Du bist noch gesperrt, weil du ein Spiel verlassen hast.');
         const G = T().spiele.filter(g => g.session_id === sid);
@@ -185,12 +210,13 @@ function demoApi() {
         const G = T().spiele.filter(x => x.session_id === g.session_id);
         if (G.some(x => x.status === 'laeuft' && x.players.includes(u.id))) throw new Error('Du spielst schon.');
         G.filter(x => x.created_by === u.id && x.status === 'offen').forEach(x => Object.assign(x, { status: 'zurueck', decided_at: iso(t) }));
-        Object.assign(g, { status: 'laeuft', accepted: [...g.players], started_at: iso(t), decided_at: iso(t), letzte_aktion: iso(t), am_zug: 0, players: Math.random() < 0.5 ? g.players : [g.players[1], g.players[0]] });
+        Object.assign(g, { status: 'laeuft', accepted: [...g.players], started_at: iso(t), decided_at: iso(t), letzte_aktion: iso(t + (g.spiel === 'size' ? 4000 : 0)), am_zug: 0, players: Math.random() < 0.5 ? g.players : [g.players[1], g.players[0]] });
         G.filter(x => x !== g && x.status === 'offen' && x.players.some(p => g.players.includes(p))).forEach(x => Object.assign(x, { status: 'zurueck', decided_at: iso(t) }));
         save(); return kopie(g); },
       async trZurueck(pid) { frisch(); const g = T().spiele.find(x => x.id === pid); if (g && g.created_by === sess() && g.status === 'offen') Object.assign(g, { status: 'zurueck', decided_at: iso(jetzt()) }); save(); },
       async trSpiel(pid, aktiv) { frisch(); const g = T().spiele.find(x => x.id === pid); if (!g) throw new Error('Diese Partie gibt es nicht.');
         const s = sitzung(g.session_id), u = me(); if (u.role !== 'teacher' && !g.players.includes(u.id)) throw new Error('Kein Zugriff auf diese Partie.');
+        if (g.spiel === 'size' && g.status === 'laeuft') sizeWeiter(g);
         if (aktiv && g.status === 'laeuft' && g.players.includes(u.id)) aktivSetzen(g);
         if (u.role === 'student') T().presence[g.session_id + '|' + u.id] = iso(jetzt());
         save(); return kopie({ now: iso(jetzt()), session: s, spiel: g, flotte: T().geheim[pid + '|' + u.id] || null }); },
@@ -235,7 +261,20 @@ function demoApi() {
         save(); return kopie(g); },
       async trHangman(sid, sprache, unit, woerter, grund) { frisch(); const s = sitzung(sid), u = me(), t = iso(jetzt());
         if (u.role !== 'student') throw new Error('Nur Schülerinnen und Schüler.');
+        if (!['alle', 'hangman'].includes(s.spiel || 'alle')) throw new Error('Hangman ist im Moment nicht freigegeben.');
         const g = { id: 'th' + jetzt() + Math.random().toString(36).slice(2, 6), session_id: sid, team: s.team, class_name: s.class_name, saison: saisonVon(s.team, s.class_name), spiel: 'hangman', created_by: u.id, players: [u.id], accepted: [u.id], status: 'fertig', created_at: t, started_at: t, decided_at: t, ended_at: t, zuege: [], am_zug: 0, aktiv: {}, bereit: [false, false], ergebnis: grund, winner: null, verlierer: ['aufgabe', 'inaktiv'].includes(grund) ? u.id : null, info: { sprache, unit, woerter: Math.max(0, Math.min(500, woerter | 0)) } };
+        T().spiele.push(g); save(); return kopie(g); },
+      async trSizeTipp(pid, runde, faktor) { frisch(); const g = partie(pid), ich = sess(); sizeWeiter(g);
+        if (g.spiel !== 'size' || g.status !== 'laeuft') { save(); throw new Error('Die Partie ist schon vorbei.'); }
+        if (runde !== g.am_zug) throw new Error('Diese Runde ist schon vorbei.');
+        if (jetzt() < new Date(g.letzte_aktion).getTime() - 1000) throw new Error('Die Runde hat noch nicht begonnen.');
+        if (!(faktor >= 0.1 && faktor <= 10)) throw new Error('Ungültige Schätzung.');
+        const k = pid + '|' + ich, m = (T().geheim[k] ||= {}); if (m[runde] == null) m[runde] = Math.round(faktor * 1e4) / 1e4;
+        aktivSetzen(g); sizeWeiter(g); save(); return kopie(g); },
+      async trSizeSolo(sid, prozent, grund) { frisch(); const s = sitzung(sid), u = me(), t = iso(jetzt());
+        if (u.role !== 'student') throw new Error('Nur Schülerinnen und Schüler.');
+        if (!['alle', 'size'].includes(s.spiel || 'alle')) throw new Error('Size It Up ist im Moment nicht freigegeben.');
+        const g = { id: 'tz' + jetzt() + Math.random().toString(36).slice(2, 6), session_id: sid, team: s.team, class_name: s.class_name, saison: saisonVon(s.team, s.class_name), spiel: 'size', created_by: u.id, players: [u.id], accepted: [u.id], status: 'fertig', created_at: t, started_at: t, decided_at: t, ended_at: t, zuege: [], am_zug: 0, aktiv: {}, bereit: [false, false], ergebnis: grund, winner: null, verlierer: ['aufgabe', 'inaktiv'].includes(grund) ? u.id : null, info: { solo: true, prozent: Math.max(0, Math.min(100, prozent | 0)) } };
         T().spiele.push(g); save(); return kopie(g); }
     };
   }
@@ -385,6 +424,7 @@ function loadScript(src) {
 const REFLEX_DAUER = 3 * 3600e3;   /* eine Reflexion bleibt höchstens 3 Stunden offen */
 const UPD4 = t => `${t} Ist das Datenbank-Update (supabase/4-update-training-reflexion.sql) ausgeführt?`;
 const UPD9 = t => `${t} Ist das Datenbank-Update (supabase/9-update-taktikraum.sql) ausgeführt?`;
+const UPD11 = t => `${t} Ist das Datenbank-Update (supabase/11-update-size-it-up.sql) ausgeführt?`;
 const UPD8 = t => `${t} Ist das Datenbank-Update (supabase/8-update-combat.sql) ausgeführt?`;
 const FEHLT = e => /does not exist|relation|schema cache|Could not find/i.test(e?.message || '');
 async function supabaseApi() {
@@ -493,11 +533,11 @@ async function supabaseApi() {
     async klassenEinstellungen(kl) { let q = sb.from('class_settings').select('*').eq('class_name', kl); if (me?.team) q = q.eq('team', me.team); const { data, error } = await q.maybeSingle(); if (error) return { hidden: [] }; return { hidden: [], ...(data || {}) }; },
     async setKlassenEinstellungen(kl, d) { const { error } = await sb.from('class_settings').upsert({ team: me?.team || 'az', class_name: kl, ...d, updated_at: new Date().toISOString() }, { onConflict: 'team,class_name' }); fail(error, 'Die Einstellung konnte nicht gespeichert werden. Ist das Datenbank-Update (supabase/7-update-teams.sql) ausgeführt?'); },
     /* Taktikraum (supabase/9-update-taktikraum.sql) */
-    async trStarten(kl, min) {
+    async trStarten(kl, min, spiel = 'alle') {
       const t = new Date().toISOString();
       await sb.from('tr_sessions').update({ ends_at: t }).eq('class_name', kl).gt('ends_at', t);
-      const { data, error } = await sb.from('tr_sessions').insert({ class_name: kl }).select().single();
-      fail(error, UPD9('Der Taktikraum konnte nicht geöffnet werden.'));
+      const { data, error } = await sb.from('tr_sessions').insert(spiel && spiel !== 'alle' ? { class_name: kl, spiel } : { class_name: kl }).select().single();
+      fail(error, spiel && spiel !== 'alle' ? UPD11('Der Taktikraum konnte nicht geöffnet werden.') : UPD9('Der Taktikraum konnte nicht geöffnet werden.'));
       const ende = new Date(new Date(data.started_at).getTime() + Math.min(30, Math.max(5, min)) * 60e3).toISOString();
       const r = await sb.from('tr_sessions').update({ ends_at: ende }).eq('id', data.id); fail(r.error); data.ends_at = ende;
       return data;
@@ -524,6 +564,8 @@ async function supabaseApi() {
     async trInaktiv(pid) { const { data, error } = await sb.rpc('tr_inaktiv', { pid }); fail(error); return data; },
     async trRemis(pid, aktion) { const { data, error } = await sb.rpc('tr_remis', { pid, aktion }); fail(error); return data; },
     async trHangman(sid, sprache, unit, woerter, grund) { const { data, error } = await sb.rpc('tr_hangman', { sid, sprache, unit, woerter, grund }); fail(error); return data; },
+    async trSizeTipp(pid, runde, faktor) { const { data, error } = await sb.rpc('tr_size_tipp', { pid, runde, faktor }); fail(error, FEHLT(error) ? UPD11('Size It Up ist noch nicht eingerichtet.') : undefined); return data; },
+    async trSizeSolo(sid, prozent, grund) { const { data, error } = await sb.rpc('tr_size_solo', { sid, prozent, grund }); fail(error, FEHLT(error) ? UPD11('Size It Up ist noch nicht eingerichtet.') : undefined); return data; },
     /* Combat-Mode (supabase/8-update-combat.sql) */
     async combatStarten(kl, kompetenz, min = 15) {
       const t = new Date().toISOString();
@@ -2710,24 +2752,33 @@ function cbLiveBinden(sec, l) {
 const TK = () => window.ZOPAMP_TAKTIK;
 const TR_INAKTIV = 30000, TR_WARNUNG = 15000, TR_SPERRE = 180000, TR_NACHSPIEL = 180000;
 const TR_HM_UNITS = { en: ['u3', 'u4', 'u5', 'u6', 'u7'], fr: ['u2', 'u3', 'u4', 'u5', 'u6'] };
-const trSpielName = id => id === 'hangman' ? 'Hangman' : TK()?.spiele[id]?.name || id;
-const trSpielIcon = id => id === 'hangman' ? TK().hangman.icon : TK()?.spiele[id]?.icon || '🎲';
-const TR_TABS = [['vier'], ['muehle'], ['schach'], ['schiffe'], ['hangman', 'en'], ['hangman', 'fr']];
-const trTabName = ([sp, l]) => sp === 'hangman' ? `Hangman ${l === 'en' ? 'English' : 'Français'}` : trSpielName(sp);
+const trSpielName = id => id === 'hangman' ? 'Hangman' : id === 'size' ? 'Size It Up' : TK()?.spiele[id]?.name || id;
+const trSpielIcon = id => id === 'hangman' ? TK().hangman.icon : id === 'size' ? (window.ZOPAMP_SIZE?.icon || '📏') : TK()?.spiele[id]?.icon || '🎲';
+const TR_SPIELE = ['vier', 'muehle', 'schach', 'schiffe', 'hangman', 'size'];
+const TR_TABS = [['vier'], ['muehle'], ['schach'], ['schiffe'], ['size'], ['size', 'solo'], ['hangman', 'en'], ['hangman', 'fr']];
+const trTabName = ([sp, l]) => sp === 'hangman' ? `Hangman ${l === 'en' ? 'English' : 'Français'}` : sp === 'size' && l === 'solo' ? 'Size It Up allein' : trSpielName(sp);
+const trRangKey = t => t[0] === 'hangman' ? 'hangman-' + t[1] : t[1] === 'solo' ? 'size-solo' : t[0];
+const trTabPartien = (t, partien) => partien.filter(p => p.spiel === t[0] && (t[0] === 'hangman' ? p.info?.sprache === t[1] : t[0] !== 'size' || (t[1] === 'solo') === (p.players.length === 1)));
+const trRegeln = id => id === 'hangman' ? TK().hangman.regeln : id === 'size' ? window.ZOPAMP_SIZE.regeln : TK().spiele[id].regeln;
 /* Ranglisten aus den Partien der Saison */
 function trRanglisten(partien) {
   const out = {};
-  for (const sp of ['vier', 'muehle', 'schach', 'schiffe']) out[sp] = TK().elo(partien.filter(p => p.spiel === sp && p.players.length === 2 && ['sieg', 'remis', 'aufgabe', 'inaktiv'].includes(p.ergebnis)));
+  for (const sp of ['vier', 'muehle', 'schach', 'schiffe', 'size']) out[sp] = TK().elo(partien.filter(p => p.spiel === sp && p.players.length === 2 && ['sieg', 'remis', 'aufgabe', 'inaktiv'].includes(p.ergebnis)));
   for (const l of ['en', 'fr']) {
     const best = {};
     for (const p of partien.filter(p => p.spiel === 'hangman' && p.info?.sprache === l)) { const id = p.players[0], x = (best[id] ||= { id, rekord: 0, runden: 0, woerter: 0 }); x.rekord = Math.max(x.rekord, p.info.woerter || 0); x.runden++; x.woerter += p.info.woerter || 0; }
     out['hangman-' + l] = Object.values(best).sort((a, b) => b.rekord - a.rekord || b.woerter - a.woerter);
   }
+  const solo = {};
+  for (const p of partien.filter(p => p.spiel === 'size' && p.players.length === 1)) { const id = p.players[0], x = (solo[id] ||= { id, rekord: 0, runden: 0, summe: 0 }), v = p.info?.prozent || 0; x.rekord = Math.max(x.rekord, v); x.runden++; x.summe += v; }
+  out['size-solo'] = Object.values(solo).map(x => ({ ...x, schnitt: Math.round(x.summe / x.runden) })).sort((a, b) => b.rekord - a.rekord || b.schnitt - a.schnitt);
   return out;
 }
 function trRangTabelle(tab, liste, namen, ich, alle) {
-  const hm = tab[0] === 'hangman';
+  const hm = tab[0] === 'hangman', so = tab[1] === 'solo';
   if (!liste.length) return '<p class="small tk-leer">Noch keine Partien in dieser Saison.</p>';
+  if (so) { let z = liste.map((x, i) => ({ ...x, platz: i + 1 })); if (!alle) { const m = z.find(x => x.id === ich); z = z.slice(0, 5); if (m && m.platz > 5) z.push({ trenner: true }, m); }
+    return `<table class="tk-rang"><thead><tr><th>#</th><th>Name</th><th>Rekord</th><th>Runden</th><th>Schnitt</th></tr></thead><tbody>${z.map(x => x.trenner ? '<tr class="trenner"><td colspan="5">…</td></tr>' : `<tr class="${x.id === ich ? 'ich' : ''}"><td>${x.platz <= 3 ? ['🥇', '🥈', '🥉'][x.platz - 1] : x.platz}</td><td><b>${esc(namen(x.id))}</b></td><td><b>${x.rekord} %</b></td><td>${x.runden}</td><td>${x.schnitt} %</td></tr>`).join('')}</tbody></table>`; }
   let zeilen = liste.map((x, i) => ({ ...x, platz: i + 1 }));
   if (!alle) { const meine = zeilen.find(x => x.id === ich); zeilen = zeilen.slice(0, 5); if (meine && meine.platz > 5) zeilen.push({ trenner: true }, meine); }
   return `<table class="tk-rang"><thead><tr><th>#</th><th>Name</th>${hm ? '<th>Rekord</th><th>Runden</th><th>Wörter total</th>' : '<th>Elo</th><th>Partien</th><th title="Siege – Unentschieden – Niederlagen">S–U–N</th>'}</tr></thead><tbody>${zeilen.map(x => x.trenner ? '<tr class="trenner"><td colspan="5">…</td></tr>' :
@@ -2776,7 +2827,7 @@ async function trOeffnen(s, minimiert) {
 }
 function trSchliessen() {
   if (!tr) return;
-  clearInterval(tr.poll); clearInterval(tr.uhr); clearInterval(tr.ppoll); clearInterval(tr.ptick); clearInterval(tr.hmTick);
+  clearInterval(tr.poll); clearInterval(tr.uhr); clearInterval(tr.ppoll); clearInterval(tr.ptick); clearInterval(tr.hmTick); clearInterval(tr.szTick);
   tr.box.remove(); tr.pille.remove(); document.body.classList.remove('cb-offen'); tr = null;
 }
 function trMinimieren(still) {
@@ -2800,7 +2851,7 @@ async function trLageHolen() {
 }
 const trRangHolen = cbEinzeln(async () => { try { const r = await api.trRangliste(); if (tr) { tr.rang = trRanglisten(r.partien); if (tr.ansicht === 'lobby') trRangZeigen(); } } catch (e) { console.warn(e); } });
 const trTick = cbEinzeln(async () => {
-  if (!tr || ['partie', 'hangman', 'ende'].includes(tr.ansicht) && !tr.min) return;
+  if (!tr || ['partie', 'hangman', 'size', 'ende'].includes(tr.ansicht) && !tr.min) return;
   try { await trLageHolen(); } catch (e) { if (/Kein Zugriff/.test(e.message)) return trSchliessen(); console.warn(e); return; }
   if (!tr) return;
   const ich = user.id, l = tr.lage;
@@ -2810,7 +2861,7 @@ const trTick = cbEinzeln(async () => {
     if (g.created_by === ich && g.status === 'zurueck' && !tr.zurueckSelbst?.has(g.id)) tr.meldung = 'Deine Herausforderung ist verfallen.';
     if (g.status === 'fertig' && g.spiel !== 'hangman') trRangHolen();
   }
-  if (trJetzt() > new Date(tr.s.ends_at).getTime() + TR_NACHSPIEL + 10 * 60e3 && !tr.partie && !tr.hmSpiel) return trSchliessen();
+  if (trJetzt() > new Date(tr.s.ends_at).getTime() + TR_NACHSPIEL + 10 * 60e3 && !tr.partie && !tr.hmSpiel && !tr.szSolo) return trSchliessen();
   const mein = l.spiele.find(g => g.status === 'laeuft' && g.players.includes(ich) && !tr.fertige.has(g.id));
   if (mein) { if (tr.min) trMaximieren(); return trPartieStarten(mein.id); }
   if (tr.min) return trPille();
@@ -2842,7 +2893,7 @@ function trIntro() {
     <span class="cb-tag">Der Taktikraum ist offen</span>
     <h2 class="cb-titel">Zeit für Strategie!</h2>
     <p class="cb-zeit">Der Raum ist offen: <b data-cb-uhr>${mmss(new Date(tr.s.ends_at) - trJetzt())}</b> Minuten</p>
-    <div class="tk-spiele-info">${TK().liste.map(G => `<span><i>${G.icon}</i><b>${G.name}</b><small>${esc(G.kurz)}</small></span>`).join('')}<span><i>${TK().hangman.icon}</i><b>Hangman</b><small>Allein: Errate die Voci.</small></span></div>
+    <div class="tk-spiele-info">${[...TK().liste.map(G => [G.id, G.icon, G.name, G.kurz]), ['size', SIU().icon, 'Size It Up', SIU().kurz], ['hangman', TK().hangman.icon, 'Hangman', 'Allein: Errate die Voci.']].filter(x => (tr.s.spiel || 'alle') === 'alle' || x[0] === tr.s.spiel).map(([, ic, nm, k]) => `<span><i>${ic}</i><b>${nm}</b><small>${esc(k)}</small></span>`).join('')}</div>
     <ul class="cb-regeln">
       <li><b>Fair spielen:</b> Wer eine Partie verlässt oder 45 Sekunden nichts tut, verliert und ist <b>3 Minuten gesperrt</b>.</li>
       <li><b>Rangliste:</b> Jede Partie zählt für die Elo-Wertung deiner Klasse – über viele Wochen.</li>
@@ -2862,7 +2913,10 @@ function trLobby() {
   const andere = tr.klasse.filter(k => k.id !== ich).map(k => ({ ...k, on: online(k.id), spielt: spielt.has(k.id) })).sort((a, b) => (b.on - a.on) || trNameVoll(a.id).localeCompare(trNameVoll(b.id)));
   if (tr.gegner && !andere.some(k => k.id === tr.gegner && k.on && !k.spielt)) tr.gegner = null;
   const sperre = l.sperre && new Date(l.sperre) > jetzt, cool = tr.cooldownBis > jetzt;
-  const fertig = S.filter(g => g.status === 'fertig' && g.spiel !== 'hangman' && g.ergebnis !== 'abgebrochen').slice(-6).reverse();
+  const fertig = S.filter(g => g.status === 'fertig' && g.players.length === 2 && g.ergebnis !== 'abgebrochen').slice(-6).reverse();
+  const frei = tr.s.spiel || 'alle'; if (frei !== 'alle') tr.spiel = frei; else if (!TR_SPIELE.includes(tr.spiel)) tr.spiel = 'vier';
+  if (frei !== 'alle' && tr.rangFrei !== frei) { tr.rangFrei = frei; const i = TR_TABS.findIndex(t => t[0] === frei); if (i >= 0) tr.rangTab = i; }
+  const sz = tr.spiel === 'size';
   const hm = tr.spiel === 'hangman', units = TR_HM_UNITS[tr.hm.sprache]; if (!units.includes(tr.hm.unit)) tr.hm.unit = units[units.length - 1];
   tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-knopf"><button class="cb-btn ghost sm" type="button" id="tkMin" title="Der Raum bleibt offen. Unten rechts kommst du zurück.">Raum verlassen</button></span>`)}
   <div class="cb-lobby">
@@ -2874,8 +2928,9 @@ function trLobby() {
         <div class="cb-anf-knopf"><button class="cb-btn" type="button" data-ja="${esc(g.id)}" ${sperre ? 'disabled' : ''}>Annehmen</button><button class="cb-btn ghost" type="button" data-nein="${esc(g.id)}">Ablehnen</button></div></div>`).join('')}
       ${ausgehend ? `<div class="cb-warte"><span class="cb-spinner" aria-hidden="true"></span><div>Du hast <b>${esc(trNameVoll(ausgehend.players.find(p => p !== ich)))}</b> zu <b>${trSpielIcon(ausgehend.spiel)} ${esc(trSpielName(ausgehend.spiel))}</b> herausgefordert.<br><span class="small">Warte auf Antwort … <span data-ablauf="${new Date(ausgehend.created_at).getTime() + CB_EINLADUNG}"></span></span></div><button class="cb-btn ghost sm" type="button" id="tkZurueck" data-id="${esc(ausgehend.id)}">Zurückziehen</button></div>` : ''}
       <section class="cb-box"><h3>1 · Spiel wählen</h3>
-        <div class="tk-wahl" role="radiogroup" aria-label="Spiel">${[...TK().liste.map(G => [G.id, G.icon, G.name, 'zu zweit']), ['hangman', TK().hangman.icon, 'Hangman', 'allein']].map(([id, ic, nm, art]) => `<button type="button" role="radio" aria-checked="${tr.spiel === id}" class="tk-wahl-k sp-${id} ${tr.spiel === id ? 'on' : ''}" data-spiel="${id}"><span class="tk-wahl-bild" aria-hidden="true">${ic}</span><b>${nm}</b><small>${art}</small></button>`).join('')}</div>
-        ${hm ? '' : `<details class="tk-regeln"><summary>Regeln: ${esc(trSpielName(tr.spiel))}</summary><ul>${TK().spiele[tr.spiel].regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`}
+        <div class="tk-wahl ${frei !== 'alle' ? 'eins' : ''}" role="radiogroup" aria-label="Spiel">${[...TK().liste.map(G => [G.id, G.icon, G.name, 'zu zweit']), ['size', SIU().icon, 'Size It Up', 'zu zweit · allein'], ['hangman', TK().hangman.icon, 'Hangman', 'allein']].filter(x => frei === 'alle' || x[0] === frei).map(([id, ic, nm, art]) => `<button type="button" role="radio" aria-checked="${tr.spiel === id}" class="tk-wahl-k sp-${id} ${tr.spiel === id ? 'on' : ''}" data-spiel="${id}"><span class="tk-wahl-bild" aria-hidden="true">${ic}</span><b>${nm}</b><small>${art}</small></button>`).join('')}</div>
+        ${frei !== 'alle' ? `<p class="small">Die Lehrperson hat heute nur <b>${esc(trSpielName(frei))}</b> freigegeben.</p>` : ''}
+        ${hm ? '' : `<details class="tk-regeln"><summary>Regeln: ${esc(trSpielName(tr.spiel))}</summary><ul>${trRegeln(tr.spiel).map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`}
       </section>
       ${hm ? `<section class="cb-box"><h3>2 · Sprache und Unit</h3>
         <div class="tk-hm-wahl"><div class="tk-seg" role="radiogroup">${[['en', '🇬🇧 English'], ['fr', '🇫🇷 Français']].map(([k, t]) => `<button type="button" class="${tr.hm.sprache === k ? 'on' : ''}" data-hm-sprache="${k}">${t}</button>`).join('')}</div>
@@ -2886,10 +2941,11 @@ function trLobby() {
       : `<section class="cb-box"><h3>2 · Gegner wählen</h3>
         <div class="cb-leute">${andere.map(k => `<button type="button" class="cb-person ${k.on ? 'on' : 'off'} ${k.spielt ? 'duell' : ''} ${tr.gegner === k.id ? 'gewaehlt' : ''}" data-person="${esc(k.id)}" ${!k.on || k.spielt ? 'disabled' : ''} aria-pressed="${tr.gegner === k.id}"><span class="cb-punkt"></span>${esc(trNameVoll(k.id))}${k.spielt ? ' <small>spielt gerade</small>' : !k.on ? ' <small>nicht da</small>' : ''}</button>`).join('') || '<p class="small">Niemand sonst in der Klasse.</p>'}</div>
       </section>
-      <button class="cb-btn gross" type="button" id="tkLos" ${!tr.gegner || sperre || cool || !offen ? 'disabled' : ''}>${cool ? `Kurz warten … ${Math.ceil((tr.cooldownBis - jetzt) / 1000)} s` : tr.gegner ? `${trSpielIcon(tr.spiel)} ${esc(trNameVoll(tr.gegner))} zu ${esc(trSpielName(tr.spiel))} herausfordern` : 'Wähle zuerst jemanden aus'}</button>`}
+      <button class="cb-btn gross" type="button" id="tkLos" ${!tr.gegner || sperre || cool || !offen ? 'disabled' : ''}>${cool ? `Kurz warten … ${Math.ceil((tr.cooldownBis - jetzt) / 1000)} s` : tr.gegner ? `${trSpielIcon(tr.spiel)} ${esc(trNameVoll(tr.gegner))} zu ${esc(trSpielName(tr.spiel))} herausfordern` : 'Wähle zuerst jemanden aus'}</button>
+      ${sz ? `<div class="tk-oder"><span>oder</span></div><button class="cb-btn ghost gross" type="button" id="tkSizeSolo" ${sperre || !offen ? 'disabled' : ''}>${SIU().icon} Allein spielen</button>` : ''}`}
     </div>
     <aside class="cb-seite">
-      <section class="cb-box tk-rangbox"><h3>Rangliste der Klasse</h3><div class="tk-tabs" role="tablist">${TR_TABS.map((t, i) => `<button type="button" role="tab" aria-selected="${i === tr.rangTab}" class="${i === tr.rangTab ? 'on' : ''}" data-rtab="${i}" title="${esc(trTabName(t))}">${trSpielIcon(t[0])}${t[0] === 'hangman' ? `<small>${t[1].toUpperCase()}</small>` : ''}</button>`).join('')}</div><div id="tkRang"></div></section>
+      <section class="cb-box tk-rangbox"><h3>Rangliste der Klasse</h3><div class="tk-tabs" role="tablist">${TR_TABS.map((t, i) => `<button type="button" role="tab" aria-selected="${i === tr.rangTab}" class="${i === tr.rangTab ? 'on' : ''}" data-rtab="${i}" title="${esc(trTabName(t))}">${trSpielIcon(t[0])}${t[0] === 'hangman' ? `<small>${t[1].toUpperCase()}</small>` : t[1] === 'solo' ? '<small>1</small>' : ''}</button>`).join('')}</div><div id="tkRang"></div></section>
       <section class="cb-box"><h3>Gerade im Taktikraum</h3><ul class="cb-ticker">
         ${laufend.map(g => `<li>${trSpielIcon(g.spiel)} ${g.players.map(p => esc(trNameVoll(p))).join(' vs. ')} <span>${esc(trSpielName(g.spiel))}</span></li>`).join('')}
         ${fertig.map(g => `<li>${g.winner ? `🏆 <b>${esc(trNameVoll(g.winner))}</b> besiegt ${esc(trNameVoll(g.players.find(p => p !== g.winner)))}` : `🤝 ${g.players.map(p => esc(trNameVoll(p))).join(' – ')}`} <span>${trSpielIcon(g.spiel)}${g.ergebnis === 'inaktiv' ? ' · inaktiv' : g.ergebnis === 'aufgabe' ? ' · aufgegeben' : ''}</span></li>`).join('')}
@@ -2905,6 +2961,7 @@ function trLobby() {
   el.querySelectorAll('[data-hm-sprache]').forEach(b => b.onclick = () => { tr.hm.sprache = b.dataset.hmSprache; store.set('zopamp-tr-hm-sprache', tr.hm.sprache); trLobby(); });
   el.querySelectorAll('[data-hm-unit]').forEach(b => b.onclick = () => { tr.hm.unit = b.dataset.hmUnit; store.set('zopamp-tr-hm-unit', tr.hm.unit); trLobby(); });
   el.querySelector('#tkHm')?.addEventListener('click', () => trHangmanStarten());
+  el.querySelector('#tkSizeSolo')?.addEventListener('click', () => trSizeSoloStarten());
   const los = el.querySelector('#tkLos');
   if (los) los.onclick = async () => { los.disabled = true; tr.meldung = '';
     try { await api.trEinladen(tr.s.id, tr.gegner, tr.spiel); tr.gegner = null; await trLageHolen(); } catch (e) { tr.meldung = e.message; if (/5 Sekunden/.test(e.message)) tr.cooldownBis = trJetzt() + 3000; }
@@ -2919,7 +2976,7 @@ function trLobby() {
 function trRangZeigen() {
   const box = tr?.el.querySelector('#tkRang'); if (!box) return;
   if (!tr.rang) { box.innerHTML = '<p class="small">Wird geladen …</p>'; return; }
-  const t = TR_TABS[tr.rangTab], liste = tr.rang[t[0] === 'hangman' ? 'hangman-' + t[1] : t[0]] || [];
+  const t = TR_TABS[tr.rangTab] || TR_TABS[0], liste = tr.rang[trRangKey(t)] || [];
   box.innerHTML = `<p class="tk-rang-titel">${trSpielIcon(t[0])} ${esc(trTabName(t))}</p>${trRangTabelle(t, liste, trNameVoll, user.id, false)}`;
 }
 
@@ -2947,6 +3004,7 @@ const trPartiePoll = cbEinzeln(async () => {
 });
 /* Neue Server-Daten übernehmen und nur bei Änderungen neu zeichnen */
 function trPartieSetzen(g) {
+  if (g.spiel === 'size') return trSizeSetzen(g);
   const P = tr.partie, alt = P.g; P.g = g; P.ich = g.players.indexOf(user.id);
   if (g.spiel === 'schiffe') P.s = { bereit: g.bereit, schuesse: g.zuege, am: g.am_zug };
   else { try { P.s = TK().stellung(g.spiel, g.zuege); } catch (e) { console.error(e); } }
@@ -3042,6 +3100,7 @@ async function trAufgeben(grund) {
 }
 function trPartieTick() {
   const P = tr?.partie; if (!P || !P.g || P.ende) return;
+  if (P.g.spiel === 'size') return trSizeTick();
   const warn = tr.el.querySelector('.tk-warnung');
   /* eigene Inaktivität: 30 s nichts tun, während man dran ist → 15 s Warnung → raus */
   if (trMussIch(P)) {
@@ -3069,14 +3128,15 @@ async function trPartieEnde() {
   const P = tr.partie; if (P.ende) return; P.ende = true;
   clearInterval(tr.ppoll); clearInterval(tr.ptick);
   tr.fertige.add(P.id); tr.ansicht = 'ende';
-  const g = P.g, ich = user.id, G = TK().spiele[g.spiel], geg = g.players.find(p => p !== ich);
+  const g = P.g, ich = user.id, G = TK().spiele[g.spiel] || SIU(), geg = g.players.find(p => p !== ich);
   const e = g.spiel !== 'schiffe' && P.s ? G.ende(P.s) : g.spiel === 'schiffe' ? G.ende(P.s) : null;
-  const grund = { inaktiv: g.verlierer === ich ? 'Du warst zu lange untätig.' : `${trNameVoll(geg)} war zu lange untätig.`, aufgabe: g.verlierer === ich ? 'Du hast aufgegeben.' : `${trNameVoll(geg)} hat aufgegeben.`, abgebrochen: 'Die Zeit ist um – die Partie zählt nicht.' }[g.ergebnis] || (g.ergebnis === 'remis' && !e ? 'Unentschieden vereinbart.' : e?.grund || '');
+  const ii = g.players.indexOf(ich), siuText = g.spiel === 'size' && g.info?.siege ? `${g.info.siege[ii]} : ${g.info.siege[1 - ii]} Runden · Durchschnitt ${g.info.prozent[ii]} % zu ${g.info.prozent[1 - ii]} %` : '';
+  const grund = { inaktiv: g.verlierer === ich ? (g.spiel === 'size' ? 'Du hast zwei Runden nichts geschätzt.' : 'Du warst zu lange untätig.') : `${trNameVoll(geg)} ${g.spiel === 'size' ? 'hat zwei Runden nichts geschätzt' : 'war zu lange untätig'}.`, aufgabe: g.verlierer === ich ? 'Du hast aufgegeben.' : `${trNameVoll(geg)} hat aufgegeben.`, abgebrochen: 'Die Zeit ist um – die Partie zählt nicht.' }[g.ergebnis] || siuText || (g.ergebnis === 'remis' && !e ? 'Unentschieden vereinbart.' : e?.grund || '');
   const sieg = g.winner === ich, remis = !g.winner;
   let delta = '';
   try { const r = await api.trRangliste(); if (tr) { tr.rang = trRanglisten(r.partien); const d = r.partien.find(x => x.id === g.id)?._delta?.[ich]; { if (d != null) delta = `<p class="tk-elo-delta ${d >= 0 ? 'plus' : 'minus'}">Elo ${d >= 0 ? '+' : '−'}${Math.abs(d)} · jetzt <b>${tr.rang[g.spiel].find(x => x.id === ich)?.elo ?? 1000}</b></p>`; } } } catch (x) { console.warn(x); }
   if (!tr) return;
-  const brett = g.spiel === 'schiffe' ? G.zeichne(P.s, P.ich, {}, P.flotte) : G.zeichne(P.s, P.ich, {});
+  const brett = g.spiel === 'size' ? trSizeTabelle(P.sz?.paare || SIU().paare(g.id), g.zuege.map(z => [SIU().prozent(z.f[ii]), SIU().prozent(z.f[1 - ii])]), trNameVoll(geg)) : g.spiel === 'schiffe' ? G.zeichne(P.s, P.ich, {}, P.flotte) : G.zeichne(P.s, P.ich, {});
   const gesperrt = g.verlierer === ich && ['aufgabe', 'inaktiv'].includes(g.ergebnis);
   tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-spiel">${G.icon} ${esc(G.name)}</span>`)}
     <div class="tk-ende ${sieg ? 'sieg' : remis ? 'remis' : 'niederlage'}">
@@ -3088,6 +3148,161 @@ async function trPartieEnde() {
     </div>`;
   tr.el.querySelector('#tkZurLobby').onclick = async () => { tr.partie = null; await trLageHolen().catch(() => {}); trZeige('lobby'); };
   tr.el.querySelector('#tkRevanche')?.addEventListener('click', async ev => { ev.target.disabled = true; try { await api.trEinladen(tr.s.id, geg, g.spiel); tr.partie = null; await trLageHolen(); trZeige('lobby'); } catch (x) { toast(x.message); ev.target.disabled = false; } });
+}
+
+/* ---------- Size It Up (zu zweit und allein) ---------- */
+const SIU = () => window.ZOPAMP_SIZE;
+const siuF = v => SIU().F_MIN * (SIU().F_MAX / SIU().F_MIN) ** (v / 1000);
+const siuV = f => Math.max(0, Math.min(1000, Math.round(1000 * Math.log(f / SIU().F_MIN) / Math.log(SIU().F_MAX / SIU().F_MIN))));
+const siuName = id => SIU().fig(id)?.n || id;
+/* Phase der aktuellen Runde aus Zeit und Stand */
+function siuPhase(X) {
+  const S = SIU(), jetzt = trJetzt();
+  if (X.r >= S.RUNDEN) return jetzt < X.start ? 'aufloesung' : 'schluss';
+  if (jetzt < X.start) return X.r > 0 ? 'aufloesung' : 'start';
+  if (X.tipps[X.r] != null) return X.modus === 'solo' ? 'auswerten' : jetzt <= X.start + S.SEK * 1000 + 1500 ? 'warten' : 'auswerten';
+  return jetzt <= X.start + S.SEK * 1000 ? 'schaetzen' : 'auswerten';
+}
+/* Stand zu zweit aus den Server-Daten übernehmen */
+function trSizeSetzen(g) {
+  const P = tr.partie; P.g = g; P.ich = g.players.indexOf(user.id);
+  const X = (P.sz ||= { modus: 'duell', paare: SIU().paare(g.id), tipps: {}, f: null, sig: '', sendet: false });
+  X.r = g.am_zug; X.start = new Date(g.letzte_aktion).getTime();
+  X.zuege = g.zuege.map(z => ({ f: [z.f[P.ich], z.f[1 - P.ich]] }));
+  Object.entries(P.flotte || {}).forEach(([r, f]) => { if (X.tipps[r] == null) X.tipps[r] = +f; });
+  if (g.status !== 'laeuft') {
+    if (X.endeAb == null) X.endeAb = g.ergebnis === 'sieg' || g.ergebnis === 'remis' ? Math.max(Date.now() + 2500, X.start - trJetzt() + Date.now()) : 0;
+    if (Date.now() >= X.endeAb) return trPartieEnde();
+  }
+  trSizeZeichnen();
+}
+function trSizeTick() {
+  const X = tr?.partie?.sz || tr?.szSolo; if (!X || X.ende) return;
+  const S = SIU(), jetzt = trJetzt();
+  if (X.modus === 'solo') {
+    /* allein: Runde schliessen, sobald geschätzt oder die Zeit um ist */
+    if (X.r < S.RUNDEN && jetzt >= X.start && (X.tipps[X.r] != null || jetzt > X.start + S.SEK * 1000)) {
+      if (X.tipps[X.r] == null && X.interagiert && X.f) X.tipps[X.r] = X.f;
+      X.zuege.push({ f: [X.tipps[X.r] ?? null] }); X.r++; X.start = jetzt + S.PAUSE * 1000; X.f = null; X.interagiert = false;
+      const n = X.zuege.length;
+      if (n >= 2 && X.zuege[n - 1].f[0] == null && X.zuege[n - 2].f[0] == null) return trSizeSoloFertig('inaktiv');
+    }
+    if (siuPhase(X) === 'schluss') return trSizeSoloFertig('beendet');
+  } else {
+    const P = tr.partie;
+    if (P.g.status !== 'laeuft') { if (Date.now() >= (X.endeAb || 0)) return trPartieEnde(); }
+    /* zu zweit: kurz vor Schluss die aktuelle Schätzung automatisch abgeben (nur wenn man etwas gemacht hat) */
+    else if (siuPhase(X) === 'schaetzen' && X.interagiert && jetzt > X.start + S.SEK * 1000 - 500) trSizeSenden();
+  }
+  trSizeZeichnen();
+}
+async function trSizeSenden() {
+  const X = tr?.partie?.sz || tr?.szSolo; if (!X || X.sendet || X.tipps[X.r] != null || siuPhase(X) !== 'schaetzen') return;
+  const f = Math.round((X.f || 1) * 1e4) / 1e4, r = X.r;
+  X.tipps[r] = f;
+  if (X.modus === 'solo') return trSizeTick();
+  const P = tr.partie; X.sendet = true; trSizeZeichnen();
+  try { const g = await api.trSizeTipp(P.id, r, f); if (tr?.partie === P) trSizeSetzen(g); }
+  catch (e) { if (!/vorbei/.test(e.message)) toast(e.message); }
+  finally { X.sendet = false; }
+}
+/* Zeichnen: ganzer Aufbau nur bei Phasenwechsel, sonst nur Uhr und Anzeigen */
+function trSizeZeichnen() {
+  const X = tr?.partie?.sz || tr?.szSolo; if (!X || !tr) return;
+  const S = SIU(), ph = siuPhase(X), duell = X.modus === 'duell', P = tr.partie, jetzt = trJetzt();
+  const rAnz = ph === 'aufloesung' || ph === 'schluss' ? X.r - 1 : Math.min(X.r, S.RUNDEN - 1), paar = X.paare[rAnz];
+  const sig = ph + '|' + rAnz + '|' + (X.tipps[X.r] != null);
+  const uhr = tr.el.querySelector('[data-siu-uhr]');
+  if (sig === X.sig && uhr) {
+    const rest = ph === 'schaetzen' || ph === 'warten' ? X.start + S.SEK * 1000 - jetzt : X.start - jetzt;
+    uhr.textContent = Math.max(0, Math.ceil(rest / 1000)); uhr.classList.toggle('knapp', ph === 'schaetzen' && rest < 5000);
+    const bal = tr.el.querySelector('.siu-zeit i'); if (bal && ph === 'schaetzen') bal.style.width = Math.max(0, Math.min(100, rest / (S.SEK * 10))) + '%';
+    return;
+  }
+  X.sig = sig; tr.box.scrollTop = Math.min(tr.box.scrollTop, 0);
+  const geg = duell ? P.g.players[1 - P.ich] : null;
+  const pz = X.zuege.map(z => z.f.map(S.prozent));
+  const siege = [0, 0]; pz.forEach(p => { if (duell) { if (p[0] > p[1]) siege[0]++; else if (p[1] > p[0]) siege[1]++; } });
+  const A = S.fig(paar.ref), B = S.fig(paar.ziel);
+  if (X.fR !== X.r) { X.fR = X.r; X.f = null; X.interagiert = false; }
+  if (X.f == null && ph === 'schaetzen') X.f = paar.start;
+  let unten = '', f = X.f || paar.start, opt = {};
+  if (ph === 'start') unten = `<div class="siu-info gross">Gleich geht's los … <b data-siu-uhr>${Math.max(0, Math.ceil((X.start - jetzt) / 1000))}</b></div>`;
+  else if (ph === 'schaetzen') unten = `<div class="siu-regler"><button type="button" class="cb-btn ghost" data-siu-schritt="-1" aria-label="Kleiner">−</button><input type="range" min="0" max="1000" step="1" value="${siuV(f)}" aria-label="Grösse von ${esc(B.n)}"><button type="button" class="cb-btn ghost" data-siu-schritt="1" aria-label="Grösser">+</button></div>
+      <button class="cb-btn gross" type="button" id="siuFertig">✓ Diese Grösse nehmen</button>${X.r > 0 && X.zuege[X.r - 1]?.f[0] == null ? '<p class="tk-geg-warn">⚠️ Letzte Runde hast du nichts geschätzt. Schätzt du wieder nicht, scheidest du aus.</p>' : ''}`;
+  else if (ph === 'warten') { f = X.tipps[X.r]; unten = `<div class="siu-info"><span class="cb-spinner" aria-hidden="true"></span> Deine Schätzung ist abgegeben. Warte auf ${esc(trNameVoll(geg))} …</div>`; }
+  else if (ph === 'auswerten') { f = X.tipps[X.r] || X.f || paar.start; unten = '<div class="siu-info"><span class="cb-spinner" aria-hidden="true"></span> Auswertung …</div>'; }
+  else {
+    const z = X.zuege[rAnz], ich = z.f[0], er = duell ? z.f[1] : null, p = pz[rAnz];
+    f = ich || 0; opt = { wahr: true, andere: duell && er ? [er] : [] };
+    const rundenSieg = duell ? (p[0] > p[1] ? 'Du gewinnst die Runde!' : p[1] > p[0] ? `${esc(trNameVoll(geg))} gewinnt die Runde.` : 'Unentschieden.') : '';
+    unten = `<div class="siu-ergebnis"><div class="siu-prozent ${p[0] >= 90 ? 'top' : p[0] >= 70 ? 'gut' : ''}"><small>Übereinstimmung</small><b>${p[0]} %</b></div>
+      <div class="siu-werte"><p><b>${esc(B.n)}:</b> ${esc(S.massText(B))}</p><p>Deine Schätzung: ${ich ? esc(S.laenge(B.m[1] * ich)) : '<i>keine</i>'}</p>
+      ${duell ? `<p>${esc(trNameVoll(geg))}: ${er ? `${esc(S.laenge(B.m[1] * er))} · <b>${p[1]} %</b>` : '<i>keine Schätzung</i>'}</p><p class="siu-sieger">${rundenSieg}</p>` : ''}</div></div>
+      <p class="siu-info klein">${X.r >= S.RUNDEN ? 'Gleich kommt das Ergebnis …' : 'Nächste Runde in'} <b data-siu-uhr>${Math.max(0, Math.ceil((X.start - jetzt) / 1000))}</b> s</p>`;
+  }
+  const punkte = Array.from({ length: S.RUNDEN }, (_, i) => { const p = pz[i]; return `<span class="${i === (ph === 'aufloesung' ? rAnz : X.r) ? 'jetzt' : ''} ${p ? (duell ? (p[0] > p[1] ? 'sieg' : p[1] > p[0] ? 'nieder' : 'gleich') : p[0] >= 80 ? 'sieg' : 'gleich') : ''}" title="Runde ${i + 1}">${p ? p[0] + '%' : i + 1}</span>`; }).join('');
+  const zeitAnz = ph === 'schaetzen' || ph === 'warten';
+  tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-spiel">${S.icon} Size It Up${duell ? '' : ' · allein'}</span>`)}
+    <div class="tk-size">
+      <div class="siu-leiste">${duell ? `<div class="tk-sp ich"><span><b>Du</b><small>${siege[0]} ${siege[0] === 1 ? 'Runde' : 'Runden'}</small></span></div><span class="tk-vs">vs.</span><div class="tk-sp"><span><b>${esc(trNameVoll(geg))}</b><small>${siege[1]} ${siege[1] === 1 ? 'Runde' : 'Runden'}</small></span></div>` : `<div class="tk-sp ich"><span><b>Runde ${Math.min(rAnz + 1, S.RUNDEN)} von ${S.RUNDEN}</b><small>Schnitt bisher: ${pz.length ? Math.round(pz.reduce((a, p) => a + p[0], 0) / pz.length) : 0} %</small></span></div>`}
+        ${zeitAnz ? `<span class="siu-uhr" data-siu-uhr>${Math.max(0, Math.ceil((X.start + S.SEK * 1000 - jetzt) / 1000))}</span>` : ''}</div>
+      <div class="siu-punkte">${punkte}</div>
+      ${zeitAnz ? `<div class="siu-zeit"><i style="width:${Math.max(0, Math.min(100, (X.start + S.SEK * 1000 - jetzt) / (S.SEK * 10)))}%"></i></div>` : ''}
+      <p class="siu-frage">Wie gross ist <b>${esc(B.n)}</b>? <span>Vorlage links: ${esc(A.n)} · ${esc(S.massText(A))}</span></p>
+      <div class="siu-box ${ph === 'schaetzen' ? 'aktiv' : ''}">${S.buehne(paar, f, opt)}</div>
+      <div class="siu-unten">${unten}</div>
+      <div class="tk-aktionen"><details class="tk-regeln"><summary>Regeln</summary><ul>${S.regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details><button class="cb-aufgeben" type="button" id="siuAuf">🏳️ ${duell ? 'Aufgeben' : 'Aufhören'}</button></div>
+    </div>`;
+  const el = tr.el;
+  el.querySelector('#siuAuf').onclick = e => {
+    if (!duell && !X.zuege.length && X.tipps[0] == null) return trSizeSoloFertig('abbruch');
+    if (!e.target.dataset.sicher) { e.target.dataset.sicher = '1'; e.target.textContent = `Wirklich ${duell ? 'aufgeben' : 'aufhören'}? Das zählt als Aufgeben: 3 Minuten Sperre. Nochmals klicken.`; return; }
+    if (duell) trAufgeben('aufgabe'); else trSizeSoloFertig('aufgabe');
+  };
+  if (ph !== 'schaetzen') return;
+  const tipp = el.querySelector('.siu-tipp'), rng = el.querySelector('.siu-regler input');
+  const setzen = (nf, vonRegler) => { X.f = Math.max(S.F_MIN, Math.min(S.F_MAX, nf)); X.interagiert = true; tr.zuletztAktiv = Date.now(); tipp.setAttribute('transform', S.tippTransform(paar, X.f)); if (!vonRegler) rng.value = siuV(X.f); };
+  rng.oninput = () => setzen(siuF(+rng.value), true);
+  el.querySelectorAll('[data-siu-schritt]').forEach(b => b.onclick = () => setzen(X.f * (b.dataset.siuSchritt > 0 ? 1.04 : 1 / 1.04)));
+  el.querySelector('#siuFertig').onclick = () => { X.interagiert = true; trSizeSenden(); };
+  /* mit dem Finger oder der Maus: nach oben ziehen = grösser */
+  const svg = el.querySelector('.siu-buehne'); let y0 = null, f0 = 1;
+  svg.addEventListener('pointerdown', e => { y0 = e.clientY; f0 = X.f; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+  svg.addEventListener('pointermove', e => { if (y0 == null) return; setzen(f0 * Math.exp((y0 - e.clientY) / 160)); });
+  ['pointerup', 'pointercancel'].forEach(t => svg.addEventListener(t, () => { y0 = null; }));
+}
+/* Allein spielen */
+function trSizeSoloStarten() {
+  const S = SIU(), rek = (tr.rang?.['size-solo'] || []).find(x => x.id === user.id)?.rekord || 0;
+  clearInterval(tr.szTick);
+  tr.szSolo = { modus: 'solo', paare: S.paare('solo' + Date.now() + Math.random()), tipps: {}, zuege: [], r: 0, start: trJetzt() + 3000, f: null, sig: '', rekord: rek };
+  tr.ansicht = 'size'; tr.box.scrollTop = 0;
+  trSizeZeichnen();
+  tr.szTick = setInterval(trSizeTick, 200);
+}
+async function trSizeSoloFertig(grund) {
+  const X = tr?.szSolo; if (!X || X.ende) return; X.ende = true;
+  clearInterval(tr.szTick); tr.ansicht = 'ende';
+  const S = SIU(), pz = X.zuege.map(z => S.prozent(z.f[0])), schnitt = Math.round(pz.reduce((a, b) => a + b, 0) / S.RUNDEN);
+  if (grund === 'abbruch') { tr.szSolo = null; return trZeige('lobby'); }
+  try { await api.trSizeSolo(tr.s.id, schnitt, grund); } catch (e) { toast(e.message); }
+  await trLageHolen().catch(() => {}); await trRangHolen();
+  if (!tr) return;
+  const neu = grund === 'beendet' && schnitt > X.rekord, gesperrt = ['aufgabe', 'inaktiv'].includes(grund);
+  tr.el.innerHTML = `${trKopf(`<span class="tk-kopf-spiel">${S.icon} Size It Up · allein</span>`)}<div class="tk-ende ${neu ? 'sieg' : 'remis'}"><div class="tk-ende-kopf">
+      ${neu ? `<div class="cb-pokal">${CB_POKAL}<span class="cb-funken" aria-hidden="true">${'<i></i>'.repeat(14)}</span></div>` : `<div class="cb-pokal unentschieden tk-ico-gross">${S.icon}</div>`}
+      <div><h2 class="cb-titel">${neu ? 'Neuer Rekord!' : grund === 'beendet' ? 'Geschafft!' : 'Runde vorbei'}</h2><p class="tk-grund">Dein Durchschnitt: <b>${schnitt} %</b>${grund === 'inaktiv' ? ' – du hast zwei Runden nichts geschätzt.' : ''}</p>
+      ${gesperrt ? '<p class="tk-sperre">⛔ Du bist jetzt 3 Minuten gesperrt.</p>' : ''}</div></div>
+    ${trSizeTabelle(X.paare, X.zuege.map(z => [S.prozent(z.f[0])]), null)}
+    <div class="cb-knopfreihe">${!gesperrt && trJetzt() < new Date(tr.s.ends_at) ? `<button class="cb-btn" type="button" id="siuNochmal">${S.icon} Nochmals spielen</button>` : ''}<button class="cb-btn ghost" type="button" id="tkZurLobby">Zurück in den Taktikraum</button></div></div>`;
+  tr.szSolo = null;
+  tr.el.querySelector('#siuNochmal')?.addEventListener('click', () => trSizeSoloStarten());
+  tr.el.querySelector('#tkZurLobby').onclick = () => trZeige('lobby');
+}
+/* Übersicht aller Runden */
+function trSizeTabelle(paare, pz, gegName) {
+  return `<table class="tk-rang siu-tab"><thead><tr><th>#</th><th>Figur</th><th>Du</th>${gegName ? `<th>${esc(gegName)}</th>` : ''}</tr></thead><tbody>${pz.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(siuName(paare[i].ziel))} <small>neben ${esc(siuName(paare[i].ref))}</small></td><td class="${gegName && p[0] > p[1] ? 'ich' : ''}"><b>${p[0]} %</b></td>${gegName ? `<td class="${p[1] > p[0] ? 'ich' : ''}">${p[1]} %</td>` : ''}</tr>`).join('')}</tbody></table>`;
 }
 
 /* ---------- Hangman (allein) ---------- */
@@ -3182,13 +3397,14 @@ async function viewTaktik() {
   if (!klassen.includes(trLpRang.kl)) trLpRang.kl = klassen[0] || '';
   const namen = id => { const s = students.find(x => x.id === id); return s ? (s.display_name || ohnePrefix(s.username)) : 'Gelöscht'; };
   const aktiv = sessions.filter(s => new Date(s.ends_at) > Date.now() - TR_NACHSPIEL);
-  const letzte = store.get('zopamp-tr-start', { kl: klassen[0] || '', min: 15 });
-  app.innerHTML = `<div class="hello"><div><h1>♟️ Taktikraum</h1><p>Öffne den Taktikraum für eine Klasse. Die Kinder spielen gegeneinander 4 gewinnt, Mühle, Schach oder Schiffe versenken – oder allein Hangman mit den Voci. Die Rangliste läuft über viele Wochen (Elo-Wertung).</p></div></div>
+  const letzte = { spiel: 'alle', ...store.get('zopamp-tr-start', { kl: klassen[0] || '', min: 15 }) };
+  app.innerHTML = `<div class="hello"><div><h1>♟️ Taktikraum</h1><p>Öffne den Taktikraum für eine Klasse. Die Kinder spielen gegeneinander 4 gewinnt, Mühle, Schach, Schiffe versenken oder Size It Up – oder allein Hangman mit den Voci und Size It Up. Du kannst alle Spiele oder nur ein einzelnes freigeben. Die Rangliste läuft über viele Wochen (Elo-Wertung).</p></div></div>
     ${fehlt ? '<div class="msg">Der Taktikraum braucht ein Datenbank-Update: Führe <b>supabase/9-update-taktikraum.sql</b> im Supabase SQL Editor aus.</div>' : ''}
     <section class="panel cb-start"><h2>Taktikraum öffnen</h2>
       <form id="trStart" class="cb-start-form tk-start-form">
         <label>Klasse<select name="kl" required>${klassen.map(k => `<option ${k === letzte.kl ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
         <label>Offen für<select name="min">${[5, 10, 15, 20, 25, 30].map(m => `<option value="${m}" ${m === +letzte.min ? 'selected' : ''}>${m} Minuten</option>`).join('')}</select></label>
+        <label>Spiele<select name="spiel"><option value="alle">Alle Spiele</option>${TR_SPIELE.map(id => `<option value="${id}" ${id === letzte.spiel ? 'selected' : ''}>${esc(trSpielName(id))}</option>`).join('')}</select></label>
         <button class="btn cb-start-btn" type="submit" ${fehlt || !klassen.length ? 'disabled' : ''}>♟️ Taktikraum öffnen</button>
       </form>
       <p class="small">Bei den Kindern erscheint ein Fenster. Wer nicht spielen will, kann es schliessen und später über den Knopf unten rechts zurückkehren. Ist die Zeit um, dürfen laufende Partien noch 3 Minuten fertig gespielt werden, danach werden sie ohne Wertung abgebrochen.</p>
@@ -3199,7 +3415,7 @@ async function viewTaktik() {
       <div id="trRang"><p class="small">Wird geladen …</p></div>
       <p class="small">Elo-Wertung: Alle beginnen mit 1000 Punkten. Ein Sieg gegen eine stärkere Person bringt mehr Punkte als gegen eine schwächere. Wer aufgibt oder rausfliegt, verliert. Die Kinder sehen nur die Top 5 und ihren eigenen Platz.</p>
     </section>
-    <section class="panel"><h2>Die Spiele</h2><div class="tk-lp-spiele">${[...TK().liste, TK().hangman].map(G => `<details class="rf-runde"><summary>${G.icon} <b>${esc(G.name)}</b> – ${esc(G.kurz)}</summary><ul>${G.regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`).join('')}</div></section>`;
+    <section class="panel"><h2>Die Spiele</h2><div class="tk-lp-spiele">${[...TK().liste, SIU(), TK().hangman].map(G => `<details class="rf-runde"><summary>${G.icon} <b>${esc(G.name)}</b> – ${esc(G.kurz)}</summary><ul>${G.regeln.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`).join('')}</div></section>`;
   let rang = null;
   const rangLaden = async (saison) => {
     const box = $('#trRang'); box.innerHTML = '<p class="small">Wird geladen …</p>';
@@ -3207,7 +3423,7 @@ async function viewTaktik() {
     $('#trRs').innerHTML = Array.from({ length: rang.aktuell }, (_, i) => rang.aktuell - i).map(n => `<option value="${n}" ${n === rang.saison ? 'selected' : ''}>${n}${n === rang.aktuell ? ' (aktuell)' : ''}</option>`).join('');
     rangZeigen();
   };
-  const rangZeigen = () => { const rl = trRanglisten(rang.partien), t = TR_TABS[trLpRang.tab]; $('#trRang').innerHTML = trRangTabelle(t, rl[t[0] === 'hangman' ? 'hangman-' + t[1] : t[0]] || [], namen, null, true) + (() => { const n = rang.partien.filter(p => p.spiel === t[0] && (t[0] !== 'hangman' || p.info?.sprache === t[1])).length; return n ? `<p class="small">${n} ${t[0] === 'hangman' ? (n === 1 ? 'Runde' : 'Runden') : (n === 1 ? 'Partie' : 'Partien')} in Saison ${rang.saison}.</p>` : ''; })(); };
+  const rangZeigen = () => { const rl = trRanglisten(rang.partien), t = TR_TABS[trLpRang.tab] || TR_TABS[0]; $('#trRang').innerHTML = trRangTabelle(t, rl[trRangKey(t)] || [], namen, null, true) + (() => { const n = trTabPartien(t, rang.partien).length, solo = t[0] === 'hangman' || t[1] === 'solo'; return n ? `<p class="small">${n} ${solo ? (n === 1 ? 'Runde' : 'Runden') : (n === 1 ? 'Partie' : 'Partien')} in Saison ${rang.saison}.</p>` : ''; })(); };
   $('#trRk').onchange = e => { trLpRang.kl = e.target.value; store.set('zopamp-tr-lp', trLpRang); rangLaden(); };
   $('#trRs').onchange = e => rangLaden(+e.target.value);
   app.querySelectorAll('.tk-lp-rang [data-rtab]').forEach(b => b.onclick = () => { trLpRang.tab = +b.dataset.rtab; store.set('zopamp-tr-lp', trLpRang); app.querySelectorAll('.tk-lp-rang [data-rtab]').forEach(x => x.classList.toggle('on', x === b)); if (rang) rangZeigen(); });
@@ -3215,8 +3431,8 @@ async function viewTaktik() {
   if (!fehlt) rangLaden(); else $('#trRang').innerHTML = '';
   $('#trStart').onsubmit = async e => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
-    store.set('zopamp-tr-start', { kl: f.kl.value, min: +f.min.value });
-    try { await api.trStarten(f.kl.value, +f.min.value); toast(`Taktikraum für Klasse ${f.kl.value} geöffnet`); viewTaktik(); }
+    store.set('zopamp-tr-start', { kl: f.kl.value, min: +f.min.value, spiel: f.spiel.value });
+    try { await api.trStarten(f.kl.value, +f.min.value, f.spiel.value); toast(`Taktikraum für Klasse ${f.kl.value} geöffnet${f.spiel.value === 'alle' ? '' : ' (nur ' + trSpielName(f.spiel.value) + ')'}`); viewTaktik(); }
     catch (x) { b.disabled = false; toast(x.message); }
   };
   const live = cbEinzeln(async () => {
@@ -3233,14 +3449,14 @@ function trLivePanel(l, students, namen) {
   const ks = students.filter(x => x.class_name === s.class_name), S = l.spiele;
   const laufend = S.filter(g => g.status === 'laeuft'), offen = S.filter(g => g.status === 'offen'), fertig = S.filter(g => g.status === 'fertig').reverse();
   const spielt = new Set(laufend.flatMap(g => g.players)), online = id => l.presence[id] && jetzt - new Date(l.presence[id]) < CB_ONLINE;
-  return `<div class="klasse-kopf"><h2>${zu ? 'Geschlossen' : '<span class="punkt-live" aria-hidden="true"></span>Offen'} · Klasse ${esc(s.class_name)}</h2>
+  return `<div class="klasse-kopf"><h2>${zu ? 'Geschlossen' : '<span class="punkt-live" aria-hidden="true"></span>Offen'} · Klasse ${esc(s.class_name)} <small class="tk-lp-frei">${s.spiel && s.spiel !== 'alle' ? 'nur ' + esc(trSpielName(s.spiel)) : 'alle Spiele'}</small></h2>
       <div class="row"><span class="cb-lp-uhr ${rest < 60000 ? 'knapp' : ''}">${zu ? 'Zeit abgelaufen' : mmss(rest)}</span>${zu ? '' : '<button class="btn" type="button" data-ende>Taktikraum schliessen</button>'}</div></div>
     <div class="cb-lp-grid">
       <div><h3>Im Raum · ${ks.filter(k => online(k.id)).length} von ${ks.length}</h3><div class="cb-leute klein">${ks.map(k => `<span class="cb-person ${online(k.id) ? 'on' : 'off'} ${spielt.has(k.id) ? 'duell' : ''}"><span class="cb-punkt"></span>${esc(namen(k.id))}</span>`).join('')}</div>
-        <h3>Laufende Partien · ${laufend.length}</h3>${laufend.length ? `<ul class="cb-ticker">${laufend.map(g => `<li>${trSpielIcon(g.spiel)} ${g.players.map(p => `<b>${esc(namen(p))}</b>`).join(' vs. ')} <span>${esc(trSpielName(g.spiel))} · ${g.n} ${g.spiel === 'schiffe' ? 'Schüsse' : 'Züge'}</span></li>`).join('')}</ul>` : '<p class="small">Keine.</p>'}
+        <h3>Laufende Partien · ${laufend.length}</h3>${laufend.length ? `<ul class="cb-ticker">${laufend.map(g => `<li>${trSpielIcon(g.spiel)} ${g.players.map(p => `<b>${esc(namen(p))}</b>`).join(' vs. ')} <span>${esc(trSpielName(g.spiel))} · ${g.n} ${g.spiel === 'schiffe' ? 'Schüsse' : g.spiel === 'size' ? (g.n === 1 ? 'Runde' : 'Runden') : 'Züge'}</span></li>`).join('')}</ul>` : '<p class="small">Keine.</p>'}
         ${offen.length ? `<h3>Offene Herausforderungen</h3><ul class="cb-ticker">${offen.map(g => `<li>${trSpielIcon(g.spiel)} ${esc(namen(g.created_by))} → ${esc(namen(g.players.find(p => p !== g.created_by)))}</li>`).join('')}</ul>` : ''}
       </div>
-      <div><h3>Ergebnisse · ${fertig.length}</h3>${fertig.length ? `<ul class="cb-ticker">${fertig.slice(0, 15).map(g => g.spiel === 'hangman' ? `<li>${TK().hangman.icon} <b>${esc(namen(g.players[0]))}</b> ${g.info?.woerter ?? 0} Wörter <span>${g.info?.sprache === 'fr' ? 'Français' : 'English'} ${esc((g.info?.unit || '').toUpperCase())}${['aufgabe', 'inaktiv'].includes(g.ergebnis) ? ' · abgebrochen' : ''}</span></li>`
+      <div><h3>Ergebnisse · ${fertig.length}</h3>${fertig.length ? `<ul class="cb-ticker">${fertig.slice(0, 15).map(g => g.spiel === 'size' && g.players.length === 1 ? `<li>${trSpielIcon('size')} <b>${esc(namen(g.players[0]))}</b> ${g.info?.prozent ?? 0} % <span>Size It Up allein${['aufgabe', 'inaktiv'].includes(g.ergebnis) ? ' · abgebrochen' : ''}</span></li>` : g.spiel === 'hangman' ? `<li>${TK().hangman.icon} <b>${esc(namen(g.players[0]))}</b> ${g.info?.woerter ?? 0} Wörter <span>${g.info?.sprache === 'fr' ? 'Français' : 'English'} ${esc((g.info?.unit || '').toUpperCase())}${['aufgabe', 'inaktiv'].includes(g.ergebnis) ? ' · abgebrochen' : ''}</span></li>`
         : `<li>${trSpielIcon(g.spiel)} ${g.ergebnis === 'abgebrochen' ? `${g.players.map(p => esc(namen(p))).join(' – ')} <span>ohne Wertung</span>` : g.winner ? `🏆 <b>${esc(namen(g.winner))}</b> besiegt ${esc(namen(g.players.find(p => p !== g.winner)))} <span>${g.ergebnis === 'inaktiv' ? 'inaktiv' : g.ergebnis === 'aufgabe' ? 'aufgegeben' : ''}</span>` : `🤝 ${g.players.map(p => esc(namen(p))).join(' – ')}`}</li>`).join('')}</ul>` : '<p class="small">Noch keine.</p>'}</div>
     </div>`;
 }

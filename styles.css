@@ -1852,7 +1852,8 @@ body.cb-offen{overflow:hidden}
 .tk-spiele-info i{font-style:normal;font-size:30px}
 .tk-spiele-info small{color:#a9a9a2;font-size:12px}
 /* Lobby */
-.tk-wahl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.tk-wahl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.tk-wahl.eins{grid-template-columns:minmax(0,220px)}
 .tk-wahl-k{position:relative;display:grid;justify-items:center;gap:2px;padding:14px 6px 10px;border-radius:14px;border:2px solid #333;background:linear-gradient(180deg,#202020,#151515);color:#eee;cursor:pointer;overflow:hidden;transition:transform .12s,border-color .12s}
 .tk-wahl-k:hover{transform:translateY(-3px);border-color:#6b5520}
 .tk-wahl-k.on{border-color:var(--gold);background:linear-gradient(180deg,#3a3016,#1b170c);box-shadow:0 0 0 3px rgba(242,194,0,.18),0 10px 30px rgba(242,194,0,.12)}
@@ -2054,7 +2055,9 @@ body.cb-offen{overflow:hidden}
 .tk-tasten button.richtig{opacity:1;background:#13261a;border-color:#4cd97b;color:#6ff09a}
 .tk-tasten button.falsch{opacity:.5;background:#2a1311;border-color:#6b1d16;color:#ff7b70;text-decoration:line-through}
 /* Lehrperson */
-.tk-start-form{grid-template-columns:minmax(0,.7fr) minmax(0,.7fr) auto}
+.tk-start-form{grid-template-columns:150px 170px 220px auto;justify-content:start}
+.tk-start-form .cb-start-btn{padding-inline:22px}
+.tk-lp-frei{font-size:13px;font-weight:600;color:#a9a9a2;margin-left:6px}
 .tk-tabs.gross button{font-size:14px;font-weight:700;background:var(--paper);color:var(--ink);border-color:var(--line);padding:6px 12px}
 .tk-tabs.gross button.on{border-color:var(--gold-ink);background:light-dark(#fff6cc,#2b2410)}
 .tk-lp-rang .tk-rang{color:var(--ink)}
@@ -2085,3 +2088,50 @@ body.cb-offen{overflow:hidden}
 .tk-intro-bild .tk-ico{width:1em;height:1em;vertical-align:0}
 .cb-pokal.tk-ico-gross .tk-ico{width:110px;height:110px}
 .tk-tabs button .tk-ico{width:22px;height:22px}
+
+/* ---------- Size It Up ---------- */
+.tk-wahl-k.sp-size{border-style:dashed}
+.tk-oder{display:flex;align-items:center;gap:10px;color:#8a8a84;font-size:13px;margin:6px 0}.tk-oder::before,.tk-oder::after{content:"";flex:1;height:1px;background:#333}
+.tk-size{display:grid;gap:12px;width:100%;max-width:860px;margin:0 auto;padding:4px 2px 10px}
+.siu-leiste{display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap}
+.siu-uhr{font:800 30px/1 "Archivo",sans-serif;color:var(--gold);min-width:56px;text-align:center;padding:6px 10px;border:2px solid #3a3016;border-radius:12px;background:#15130b}
+.siu-uhr.knapp{color:#ff5b4a;border-color:#5a1d16;animation:cbPuls .8s infinite}
+.siu-punkte{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.siu-punkte span{min-width:44px;padding:4px 6px;border-radius:999px;border:1px solid #333;background:#171717;color:#8a8a84;font-size:12px;font-weight:700;text-align:center}
+.siu-punkte span.jetzt{border-color:var(--gold);color:#fff}
+.siu-punkte span.sieg{background:#16361f;border-color:#2e7d46;color:#9fe3b2}
+.siu-punkte span.nieder{background:#3a1512;border-color:#7d2e26;color:#f0a49a}
+.siu-punkte span.gleich{background:#2a2a2a;color:#ddd}
+.siu-zeit{height:6px;border-radius:99px;background:#222;overflow:hidden}.siu-zeit i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));transition:width .2s linear}
+.siu-frage{margin:0;text-align:center;font-size:20px}.siu-frage b{color:var(--gold)}.siu-frage span{display:block;font-size:13px;color:#a9a9a2;margin-top:2px}
+.siu-box{border-radius:14px;overflow:hidden;border:1px solid #2a2a2a;background:#0b0b0b;line-height:0}
+.siu-box.aktiv{border-color:#6b5520;box-shadow:0 0 0 3px rgba(242,194,0,.12)}
+.siu-box.aktiv .siu-buehne{cursor:ns-resize;touch-action:none}
+.siu-buehne{width:100%;height:auto;max-height:44vh;display:block;user-select:none}
+.siu-buehne .siu-hg{fill:#0b0b0b}
+.siu-buehne .c{fill:#0b0b0b}.siu-buehne .cs{fill:none;stroke:#0b0b0b}
+.siu-buehne .siu-ref{color:#58a6ff}
+.siu-buehne .siu-tipp{color:#ef5a2b}
+.siu-buehne .siu-gegner{color:rgba(190,190,190,.38)}.siu-buehne .siu-gegner .c,.siu-buehne .siu-gegner .cs{fill:none;stroke:none}
+.siu-buehne .siu-wahr{color:#ff3b30}
+.siu-buehne .siu-wahr *{fill:rgba(255,59,48,.16);stroke:#ff3b30;stroke-width:2px;vector-effect:non-scaling-stroke}
+.siu-buehne .siu-wahr [fill=none],.siu-buehne .siu-wahr .c,.siu-buehne .siu-wahr .cs{fill:none}
+.siu-buehne .siu-wahr .c,.siu-buehne .siu-wahr .cs{stroke:none}
+.siu-buehne .siu-boden{stroke:#58a6ff;stroke-width:3}
+.siu-unten{display:grid;gap:10px;justify-items:center}
+.siu-regler{display:flex;align-items:center;gap:10px;width:100%;max-width:620px}
+.siu-regler input{flex:1;accent-color:var(--gold);height:34px}
+.siu-regler .cb-btn{min-width:46px;font-size:22px;padding:4px 10px}
+.siu-info{display:flex;align-items:center;gap:10px;color:#cfcfc8;font-size:16px}.siu-info.gross{font-size:22px}.siu-info.klein{font-size:14px;color:#a9a9a2}
+.siu-info b{color:var(--gold)}
+.siu-ergebnis{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:center;background:#151515;border:1px solid #2a2a2a;border-radius:14px;padding:12px 18px;width:100%;max-width:620px}
+.siu-prozent{display:grid;justify-items:center;padding:6px 14px;border-radius:12px;background:#222}
+.siu-prozent small{color:#a9a9a2;font-size:12px}.siu-prozent b{font:800 38px/1.05 "Archivo",sans-serif;color:#fff}
+.siu-prozent.gut b{color:var(--gold)}.siu-prozent.top{background:#16361f}.siu-prozent.top b{color:#7ee29b}
+.siu-werte p{margin:2px 0;font-size:15px}.siu-sieger{font-weight:700;color:var(--gold)}
+.siu-tab td small{color:#8a8a84}
+@media (max-width:700px){
+  .siu-frage{font-size:17px}.siu-uhr{font-size:24px}.siu-prozent b{font-size:30px}
+  .siu-punkte span{min-width:36px;font-size:11px}
+  .tk-start-form{grid-template-columns:1fr}
+}

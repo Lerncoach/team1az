@@ -55,6 +55,8 @@ Team 1 AZ besteht aus zwei Teilen:
 > **Update (Combat-Mode):** Für den Reiter «⚔️ Combat» führe einmal `supabase/8-update-combat.sql` aus (nach `7-update-teams.sql`). Bei einer neuen Einrichtung ist das bereits in `1-einrichtung.sql` enthalten.
 
 > **Update (Taktikraum):** Für den Reiter «♟️ Taktikraum» führe einmal `supabase/9-update-taktikraum.sql` aus (nach `8-update-combat.sql`). Bei einer neuen Einrichtung ist das bereits in `1-einrichtung.sql` enthalten.
+
+> **Update (Size It Up und Spielauswahl):** Führe einmal `supabase/11-update-size-it-up.sql` aus (nach `9-update-taktikraum.sql`). Danach gibt es im Taktikraum das Spiel «Size It Up» (zu zweit und allein), und die Lehrperson kann beim Öffnen ein einzelnes Spiel freigeben. Bei einer neuen Einrichtung ist das bereits in `1-einrichtung.sql` enthalten.
    Unten muss eine Zeile mit `teacher` erscheinen.
 
 ### Schritt 5: Schlüssel in `config.js` eintragen
